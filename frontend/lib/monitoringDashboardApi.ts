@@ -146,3 +146,101 @@ export async function fetchOverviewDataFreshness(
     token,
   )
 }
+
+// ── Site dashboard types (Phase D) ───────────────────────────────────────────
+
+export interface SiteDashboardSummary {
+  data_available: boolean
+  site_id: number
+  active_power_kw: number
+  daily_energy_kwh: number
+  period_energy_kwh: number
+  peak_demand_kw: number
+  as_of: string | null
+}
+
+export interface PhaseCurrentItem {
+  phase: string
+  value_a: number
+  timestamp: string
+}
+
+export interface PhaseCurrentResult {
+  available: boolean
+  items: PhaseCurrentItem[]
+  imbalance_pct: number | null
+}
+
+export interface PhaseImbalanceResult {
+  available: boolean
+  minimum: number | null
+  maximum: number | null
+  average: number | null
+  imbalance_pct: number | null
+}
+
+export interface SiteImbalanceResponse {
+  data_available: boolean
+  current: PhaseImbalanceResult
+  voltage: PhaseImbalanceResult
+}
+
+// ── Site dashboard fetchers (Phase D) ────────────────────────────────────────
+
+export async function fetchSiteDashboardSummary(
+  token: string | null,
+  siteId: number,
+  params?: { start_ts?: string; end_ts?: string },
+): Promise<SiteDashboardSummary> {
+  return apiFetch<SiteDashboardSummary>(
+    `/monitoring/dashboard/sites/${siteId}/summary${buildQuery(params ?? {})}`,
+    {},
+    token,
+  )
+}
+
+export async function fetchSitePhaseCurrentLatest(
+  token: string | null,
+  siteId: number,
+): Promise<PhaseCurrentResult> {
+  return apiFetch<PhaseCurrentResult>(
+    `/monitoring/dashboard/sites/${siteId}/phase-current`,
+    {},
+    token,
+  )
+}
+
+export async function fetchSitePowerTrend(
+  token: string | null,
+  siteId: number,
+  params?: { bucket_interval?: string; start_ts?: string; end_ts?: string },
+): Promise<DashboardTrendResponse> {
+  return apiFetch<DashboardTrendResponse>(
+    `/monitoring/dashboard/sites/${siteId}/power-trend${buildQuery(params ?? {})}`,
+    {},
+    token,
+  )
+}
+
+export async function fetchSiteEnergyTrend(
+  token: string | null,
+  siteId: number,
+  params?: { bucket_interval?: string; start_ts?: string; end_ts?: string },
+): Promise<DashboardTrendResponse> {
+  return apiFetch<DashboardTrendResponse>(
+    `/monitoring/dashboard/sites/${siteId}/energy-trend${buildQuery(params ?? {})}`,
+    {},
+    token,
+  )
+}
+
+export async function fetchSiteImbalance(
+  token: string | null,
+  siteId: number,
+): Promise<SiteImbalanceResponse> {
+  return apiFetch<SiteImbalanceResponse>(
+    `/monitoring/dashboard/sites/${siteId}/imbalance`,
+    {},
+    token,
+  )
+}

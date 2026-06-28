@@ -10,7 +10,12 @@ import {
   REFERENCE_TIMESTAMP,
   HOTSPOT_STATUS_COLORS,
 } from '@/components/monitoring/overviewMockData'
-import type { SiteEnergyShareListResponse } from '@/lib/monitoringDashboardApi'
+import type {
+  SiteEnergyShareListResponse,
+  FactoryOverviewSummary,
+  SitePowerListResponse,
+  DashboardTrendResponse,
+} from '@/lib/monitoringDashboardApi'
 
 const SHARE_COLORS = ['#0EA5E9', '#2563EB', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#F97316'] as const
 
@@ -353,6 +358,9 @@ interface ManagerDashboardSectionProps {
   energyShares?: SiteEnergyShareListResponse | null
   topConsumers?: SiteEnergyShareListResponse | null
   loading?: boolean
+  summary?: FactoryOverviewSummary | null
+  sitePower?: SitePowerListResponse | null
+  energyTrend?: DashboardTrendResponse | null
 }
 
 export const ManagerDashboardSection = React.memo(function ManagerDashboardSection({ energyShares, topConsumers, loading }: ManagerDashboardSectionProps) {
