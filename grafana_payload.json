@@ -1,0 +1,114 @@
+{
+    "dashboard":  {
+                      "title":  "Real Postgres Data Dashboard",
+                      "uid":  "real-postgres-dash",
+                      "panels":  [
+                                     {
+                                         "fieldConfig":  {
+                                                             "defaults":  {
+                                                                              "color":  {
+                                                                                            "mode":  "thresholds"
+                                                                                        },
+                                                                              "unit":  "kwatt",
+                                                                              "min":  0,
+                                                                              "thresholds":  {
+                                                                                                 "steps":  [
+                                                                                                               {
+                                                                                                                   "value":  null,
+                                                                                                                   "color":  "green"
+                                                                                                               },
+                                                                                                               {
+                                                                                                                   "value":  20000,
+                                                                                                                   "color":  "red"
+                                                                                                               }
+                                                                                                           ],
+                                                                                                 "mode":  "absolute"
+                                                                                             },
+                                                                              "max":  25000
+                                                                          }
+                                                         },
+                                         "id":  1,
+                                         "gridPos":  {
+                                                         "y":  0,
+                                                         "w":  12,
+                                                         "x":  0,
+                                                         "h":  6
+                                                     },
+                                         "datasource":  {
+                                                            "type":  "postgres",
+                                                            "uid":  "cfqvpnpxgmz9cc"
+                                                        },
+                                         "title":  "Current Sub_Main Active Power (kW)",
+                                         "targets":  [
+                                                         {
+                                                             "rawSql":  "SELECT r.bucket AS \"time\", (r.sum_value / NULLIF(r.sample_count, 0)) AS \"value\" FROM readings_1hour r WHERE r.opc_id = 83455 AND $__timeFilter(r.bucket) ORDER BY r.bucket",
+                                                             "datasource":  {
+                                                                                "type":  "postgres",
+                                                                                "uid":  "cfqvpnpxgmz9cc"
+                                                                            },
+                                                             "format":  "time_series",
+                                                             "refId":  "A"
+                                                         }
+                                                     ],
+                                         "type":  "gauge",
+                                         "options":  {
+                                                         "showThresholdLabels":  false,
+                                                         "showThresholdMarkers":  true,
+                                                         "orientation":  "auto",
+                                                         "reduceOptions":  {
+                                                                               "values":  false,
+                                                                               "calcs":  [
+                                                                                             "lastNotNull"
+                                                                                         ],
+                                                                               "fields":  ""
+                                                                           }
+                                                     }
+                                     },
+                                     {
+                                         "id":  2,
+                                         "title":  "Sub_Main Active Power (Total_kW)",
+                                         "type":  "timeseries",
+                                         "gridPos":  {
+                                                         "h":  9,
+                                                         "w":  12,
+                                                         "x":  0,
+                                                         "y":  6
+                                                     },
+                                         "datasource":  {
+                                                            "type":  "postgres",
+                                                            "uid":  "cfqvpnpxgmz9cc"
+                                                        },
+                                         "targets":  [
+                                                         {
+                                                             "format":  "time_series",
+                                                             "rawSql":  "SELECT r.bucket AS \"time\", (r.sum_value / NULLIF(r.sample_count, 0)) AS \"value\" FROM readings_1hour r WHERE r.opc_id = 83455 AND $__timeFilter(r.bucket) ORDER BY r.bucket",
+                                                             "refId":  "A",
+                                                             "datasource":  {
+                                                                                "type":  "postgres",
+                                                                                "uid":  "cfqvpnpxgmz9cc"
+                                                                            }
+                                                         }
+                                                     ],
+                                         "fieldConfig":  {
+                                                             "defaults":  {
+                                                                              "custom":  {
+                                                                                             "drawStyle":  "line",
+                                                                                             "lineInterpolation":  "smooth",
+                                                                                             "lineWidth":  2,
+                                                                                             "fillOpacity":  10
+                                                                                         },
+                                                                              "color":  {
+                                                                                            "mode":  "fixed",
+                                                                                            "fixedColor":  "#10B981"
+                                                                                        }
+                                                                          }
+                                                         }
+                                     }
+                                 ],
+                      "time":  {
+                                   "to":  "2026-05-19T23:59:59.000Z",
+                                   "from":  "2026-05-17T00:00:00.000Z"
+                               }
+                  },
+    "overwrite":  true
+}

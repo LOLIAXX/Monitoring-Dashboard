@@ -1,4 +1,4 @@
-﻿"""API tests for /auth/login and /auth/me."""
+"""API tests for /auth/login and /auth/me."""
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
@@ -8,7 +8,7 @@ from app.main import app
 from app.models.user import User
 
 # Import the shared session from conftest by importing its internals
-from tests.conftest import _Session
+from conftest import _Session
 
 
 @pytest.fixture(scope="module", autouse=True)

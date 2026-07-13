@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState } from 'react'
 import { getToken } from '@/lib/auth'
@@ -207,7 +207,7 @@ export default function UsersPage() {
               <p style={SH}>Roles</p>
               {rolesError && <div style={ERR}>{rolesError}</div>}
               {allRoles.length === 0
-                ? <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>Loading...</p>
+                ? <div className="skeleton" style={{ width: '100%', height: 24, borderRadius: 6, opacity: 0.5 }} />
                 : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px' }}>
                     {allRoles.map(role => (
                       <label key={role.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: rolesSaving !== null ? 'wait' : 'pointer' }}>

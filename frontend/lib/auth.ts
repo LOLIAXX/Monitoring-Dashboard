@@ -14,5 +14,5 @@ export function getToken(): string | null {
 export function removeToken(): void {
   if (typeof window === 'undefined') return
   localStorage.removeItem(TOKEN_KEY)
-  document.cookie = 'em_token=; path=/; max-age=0'
+  document.cookie = 'em_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax'
 }

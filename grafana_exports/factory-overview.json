@@ -1,0 +1,492 @@
+{
+  "title": "Factory Overview",
+  "uid": "factory-overview",
+  "tags": [
+    "factory",
+    "overview"
+  ],
+  "schemaVersion": 39,
+  "time": {
+    "from": "2026-05-14T00:00:00.000Z",
+    "to": "2026-05-19T23:59:59.000Z"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Factory Active Power Gauge",
+      "type": "gauge",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "SELECT r.ts AS \"time\", r.value AS \"factory_active_power_kw\"\nFROM public.opc_tags t\nJOIN public.circuits c ON c.id = t.circuit_id\nJOIN LATERAL (\n  SELECT last_value AS value, bucket AS ts FROM public.readings_1hour_view\n  WHERE opc_id = t.id AND $__timeFilter(bucket) ORDER BY bucket DESC LIMIT 1\n) r ON true\nWHERE c.circuit_code = 'Total_KW_63'\nORDER BY r.ts DESC\nLIMIT 1;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#10B981"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatt"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false
+      }
+    },
+    {
+      "id": 2,
+      "title": "Total Energy KPI",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc AS (\n  SELECT t.id AS opc_id, t.circuit_id, t.tag_name,\n         MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN public.sites s ON s.id = c.site_id\n  JOIN public.readings_1hour_view a ON a.opc_id = t.id\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND $__timeFilter(a.bucket)\n    AND s.site_name NOT ILIKE '%post%' AND s.site_name NOT ILIKE '%jk%'\n    AND s.site_name NOT ILIKE '%sub_main%' AND s.site_name NOT ILIKE '%sub main%'\n  GROUP BY t.id, t.circuit_id, t.tag_name\n),\ndedup AS (\n  SELECT DISTINCT ON (circuit_id, tag_name) energy_kwh\n  FROM per_opc ORDER BY circuit_id, tag_name, energy_kwh DESC\n)\nSELECT SUM(energy_kwh) AS \"total_energy_kwh\" FROM dedup;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6366F1"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Daily Energy KPI",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH bounds AS (\n  SELECT date_trunc('day', MAX(bucket)) AS day_start, MAX(bucket) AS now_ts\n  FROM public.readings_1hour_view WHERE $__timeFilter(bucket)\n),\nper_opc AS (\n  SELECT t.circuit_id, t.tag_name, MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN public.sites s ON s.id = c.site_id\n  JOIN public.readings_1hour_view a ON a.opc_id = t.id\n  CROSS JOIN bounds b\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND a.bucket BETWEEN b.day_start AND b.now_ts\n    AND s.site_name NOT ILIKE '%post%' AND s.site_name NOT ILIKE '%jk%'\n    AND s.site_name NOT ILIKE '%sub_main%' AND s.site_name NOT ILIKE '%sub main%'\n  GROUP BY t.id, t.circuit_id, t.tag_name\n),\ndedup AS (\n  SELECT DISTINCT ON (circuit_id, tag_name) energy_kwh\n  FROM per_opc ORDER BY circuit_id, tag_name, energy_kwh DESC\n)\nSELECT SUM(energy_kwh) / 1000.0 AS \"daily_energy_mwh\" FROM dedup;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3B82F6"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "mwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Factory Total Active Power Trend",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc AS (\n  SELECT $__timeGroup(a.bucket, $__interval) AS \"time\", \n         t.circuit_id, t.tag_name, AVG(a.avg_value) AS value\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  WHERE $__timeFilter(a.bucket)\n    AND lower(t.tag_name) = 'active_power_iii'\n  GROUP BY \"time\", t.circuit_id, t.tag_name\n)\nSELECT \"time\", SUM(value) AS \"value_kw\"\nFROM per_opc\nGROUP BY \"time\"\nORDER BY \"time\";",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#06B6D4"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "unit": "kwatt"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Sites Energy Shares",
+      "type": "piechart",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc AS (\n  SELECT c.site_id, t.circuit_id, t.tag_name, t.id AS opc_id,\n         MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN public.readings_1hour_view a ON a.opc_id = t.id\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND $__timeFilter(a.bucket)\n  GROUP BY c.site_id, t.circuit_id, t.tag_name, t.id\n),\nper_circuit_tag AS (\n  SELECT DISTINCT ON (circuit_id, tag_name) site_id, energy_kwh\n  FROM per_opc\n  ORDER BY circuit_id, tag_name, energy_kwh DESC\n),\nsite_energy AS (\n  SELECT s.id AS site_id, s.site_name, COALESCE(SUM(p.energy_kwh),0) AS energy_kwh\n  FROM public.sites s\n  LEFT JOIN per_circuit_tag p ON p.site_id = s.id\n  WHERE s.site_name NOT ILIKE '%post%' AND s.site_name NOT ILIKE '%jk%'\n    AND s.site_name NOT ILIKE '%sub_main%' AND s.site_name NOT ILIKE '%sub main%'\n  GROUP BY s.id, s.site_name\n)\nSELECT site_name AS \"metric\", energy_kwh AS \"value\"\nFROM site_energy\nORDER BY energy_kwh DESC;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "percent",
+            "value"
+          ]
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Sites Active Power Comparison",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH top_sites AS (\n  SELECT c.site_id, SUM(a.avg_value) AS total_power\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN public.sites s ON s.id = c.site_id\n  WHERE $__timeFilter(a.bucket)\n    AND lower(t.tag_name) = 'active_power_iii'\n    AND s.site_name NOT ILIKE '%post%' AND s.site_name NOT ILIKE '%jk%'\n    AND s.site_name NOT ILIKE '%sub_main%' AND s.site_name NOT ILIKE '%sub main%'\n  GROUP BY c.site_id\n  ORDER BY total_power DESC\n  LIMIT 12\n),\nper_opc AS (\n  SELECT $__timeGroup(a.bucket, $__interval) AS \"time\",\n         c.site_id, ts.total_power, t.circuit_id, t.tag_name, AVG(a.avg_value) AS avg_kw\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN top_sites ts ON ts.site_id = c.site_id\n  WHERE $__timeFilter(a.bucket)\n    AND lower(t.tag_name) = 'active_power_iii'\n  GROUP BY 1, c.site_id, ts.total_power, t.circuit_id, t.tag_name\n)\nSELECT p.\"time\", COALESCE(SUM(p.avg_kw),0) AS \"value\", s.site_name AS \"metric\"\nFROM per_opc p\nJOIN public.sites s ON s.id = p.site_id\nGROUP BY 1, s.site_name, p.total_power\nORDER BY 1, p.total_power ASC;",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-saturated"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "showPoints": "never",
+            "gradientMode": "hue",
+            "lineStyle": {
+              "fill": "solid"
+            }
+          },
+          "unit": "kwatt"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Factory Energy Trend",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc_bucket AS (\n  SELECT $__timeGroup(a.bucket, $__interval) AS \"time\",\n         t.id AS opc_id,\n         MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND $__timeFilter(a.bucket)\n  GROUP BY 1, t.id\n)\nSELECT \"time\", SUM(energy_kwh) AS \"energy_kwh\"\nFROM per_opc_bucket\nGROUP BY \"time\"\nORDER BY \"time\";",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8B5CF6"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Factory Load Factor",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "SELECT\n  $__timeGroup(a.bucket, $__interval) AS \"time\",\n  CASE WHEN MAX(a.max_value) > 0 THEN GREATEST(0, AVG(a.avg_value))/MAX(a.max_value) END AS \"load_factor\"\nFROM public.readings_1hour_view a\nJOIN public.opc_tags t ON t.id = a.opc_id\nWHERE $__timeFilter(a.bucket)\n  AND lower(t.tag_name) = 'active_power_iii'\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F43F5E"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Factory Min-to-Max",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "SELECT\n  $__timeGroup(a.bucket, $__interval) AS \"time\",\n  CASE WHEN MAX(a.max_value) > 0 THEN GREATEST(0, MIN(a.min_value))/MAX(a.max_value) END AS \"min_to_max\"\nFROM public.readings_1hour_view a\nJOIN public.opc_tags t ON t.id = a.opc_id\nWHERE $__timeFilter(a.bucket)\n  AND lower(t.tag_name) = 'active_power_iii'\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F59E0B"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

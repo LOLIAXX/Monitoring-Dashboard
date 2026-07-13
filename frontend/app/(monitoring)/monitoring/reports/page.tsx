@@ -88,7 +88,7 @@ export default function ReportsPage() {
         </div>
       </header>
 
-      <section className="reports-summary-grid">
+      <section className="reports-summary-grid stagger-in">
         {REPORT_SUMMARY_CARDS.map(card => (
           <div key={card.label} className="kpi-premium reports-summary-card" style={toneVars(card.tone)}>
             <div className="reports-card-topline">
@@ -162,7 +162,7 @@ export default function ReportsPage() {
 
       <section className="chart-card reports-section">
         <SectionHead title="Analysis Cards" subtitle="Focused analysis areas for manager review and operating decisions." />
-        <div className="reports-card-grid">
+        <div className="reports-card-grid stagger-in">
           {ANALYSIS_MODULES.map(module => (
             <article key={module.title} className="reports-module-card" style={toneVars(module.tone)}>
               <div className="reports-card-header">

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useState } from 'react'
 import { getToken } from '@/lib/auth'
@@ -102,7 +102,13 @@ export default function PermissionsPage() {
         </div>
       </div>
 
-      {loading ? <div style={{ color: '#64748B', fontSize: 14, padding: 32, textAlign: 'center' }}>Loading...</div> : (
+      {loading ? (
+        <div style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="skeleton" style={{ height: 40, borderRadius: 8, opacity: 0.5 }} />
+          <div className="skeleton" style={{ height: 40, borderRadius: 8, opacity: 0.5 }} />
+          <div className="skeleton" style={{ height: 40, borderRadius: 8, opacity: 0.5 }} />
+        </div>
+      ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {keys.map(key => {
             const m = META[key] ?? META.other

@@ -50,5 +50,5 @@ GET /health
 Expected response:
 
 ```json
-{"status":"ok"}
+{"status":"ok","service":"energy-monitoring-api"}
 ```

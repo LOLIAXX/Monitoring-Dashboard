@@ -8,7 +8,7 @@ from app.models.company import Company, Device, Site
 from app.models.permission import Permission, RolePermission
 from app.models.role import Role, UserRole
 from app.models.user import User
-from tests.conftest import _Session
+from conftest import _Session
 
 _TS1 = "2026-01-15T08:00:00+00:00"
 _TS2 = "2026-01-15T09:00:00+00:00"

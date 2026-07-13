@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 
 from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
@@ -11,13 +11,21 @@ from app.api.routes.permissions import router as permissions_router
 from app.api.routes.roles import router as roles_router
 from app.api.routes.sites import router as sites_router
 from app.api.routes.users import router as users_router
+from app.core.config import settings
 from fastapi.middleware.cors import CORSMiddleware
-app = FastAPI(title="Real Project API")
+
+SERVICE_ID = "energy-monitoring-api"
+
+app = FastAPI(title=settings.APP_NAME, version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:3010",
+        "http://127.0.0.1:3010",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -38,4 +46,6 @@ app.include_router(monitoring_router)
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    # A stable identifier distinguishes this API from an unrelated or stale
+    # process that happens to expose a generic /health endpoint.
+    return {"status": "ok", "service": SERVICE_ID}

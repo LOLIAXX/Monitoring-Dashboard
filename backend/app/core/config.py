@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     DATABASE_URL: str = "sqlite:///./energy_monitoring_dev.db"
     MONITORING_DATABASE_URL: str | None = None
+    GRAFANA_URL: str | None = None
+    GRAFANA_TOKEN: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,0 +1,103 @@
+{
+    "annotations":  {
+                        "list":  [
+
+                                 ]
+                    },
+    "id":  622516673552384,
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "name":  "Mock datasource",
+                                          "type":  "testdata",
+                                          "uid":  "mock-datasource"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  1,
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom"
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "targets":  [
+
+                                   ],
+                       "title":  "Mock Active Power Trend",
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "name":  "Mock datasource",
+                                          "type":  "testdata",
+                                          "uid":  "mock-datasource"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom"
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "targets":  [
+
+                                   ],
+                       "title":  "Mock Energy Consumption",
+                       "type":  "barchart"
+                   }
+               ],
+    "refresh":  "",
+    "schemaVersion":  39,
+    "tags":  [
+                 "webapp-api-test",
+                 "mock"
+             ],
+    "templating":  {
+                       "list":  [
+
+                                ]
+                   },
+    "time":  {
+                 "from":  "now-6h",
+                 "to":  "now"
+             },
+    "timezone":  "browser",
+    "title":  "WebApp API Test - Mock Charts",
+    "uid":  "webapp-api-test-mock",
+    "version":  1
+}

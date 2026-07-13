@@ -1,0 +1,92 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "webapp-api-test-mock",
+    "title": "WebApp API Test - Mock Charts",
+    "tags": [
+      "webapp-api-test",
+      "mock"
+    ],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "annotations": {
+      "list": []
+    },
+    "templating": {
+      "list": []
+    },
+    "panels": [
+      {
+        "id": 1,
+        "type": "timeseries",
+        "title": "Mock Active Power Trend",
+        "datasource": {
+          "name": "Mock datasource",
+          "type": "testdata",
+          "uid": "mock-datasource"
+        },
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": []
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 8
+        },
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": []
+      },
+      {
+        "id": 2,
+        "type": "barchart",
+        "title": "Mock Energy Consumption",
+        "datasource": {
+          "name": "Mock datasource",
+          "type": "testdata",
+          "uid": "mock-datasource"
+        },
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": []
+        },
+        "gridPos": {
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 8
+        },
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": []
+      }
+    ]
+  },
+  "folderUid": "",
+  "message": "Create isolated webapp API test mock dashboard",
+  "overwrite": false
+}

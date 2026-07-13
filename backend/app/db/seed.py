@@ -66,6 +66,8 @@ _NEW_PERMISSIONS: list[dict] = [
 ]
 
 ALL_PERMISSIONS: list[dict] = _LEGACY_PERMISSIONS + _NEW_PERMISSIONS
+# Backward-compatible public names used by existing integrations and tests.
+PERMISSIONS = ALL_PERMISSIONS
 _ALL_NEW_PERM_NAMES = [p["name"] for p in _NEW_PERMISSIONS]
 
 # ── Roles ─────────────────────────────────────────────────────────────────────
@@ -89,6 +91,7 @@ _NEW_ROLES: list[dict] = [
 ]
 
 ALL_ROLES: list[dict] = _LEGACY_ROLES + _NEW_ROLES
+ROLES = ALL_ROLES
 
 # ── Role → Permission assignments ─────────────────────────────────────────────
 
@@ -159,6 +162,8 @@ ALL_ROLE_PERMISSIONS: dict[str, list[str]] = {
         "monitoring.overview.read",
     ],
 }
+
+ROLE_PERMISSIONS = ALL_ROLE_PERMISSIONS
 
 # ── Amol Dairy Kalleh Factory ─────────────────────────────────────────────────
 
@@ -296,8 +301,10 @@ def seed_admin_user(
     db: Session,
     email: str,
     password: str,
-    roles: dict[str, Role],
+    roles: Optional[dict[str, Role]] = None,
 ) -> User:
+    if roles is None:
+        roles = seed_roles(db)
     user = db.query(User).filter_by(email=email).first()
     if user is None:
         user = User(
@@ -364,7 +371,7 @@ def run_seed(
     db: Session,
     admin_email: Optional[str] = None,
     admin_password: Optional[str] = None,
-    seed_demos: bool = True,
+    seed_demos: bool = False,
 ) -> None:
     """Master seed: idempotent. Safe to run on an already-seeded DB."""
     roles       = seed_roles(db)

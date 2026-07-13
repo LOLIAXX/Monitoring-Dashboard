@@ -1,4 +1,4 @@
-﻿from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.orm import Session
@@ -57,4 +57,22 @@ def require_permission(permission_name: str):
                 detail="Insufficient permissions",
             )
         return current_user
+
+    return dependency
+
+
+def require_any_permission(*permission_names: str):
+    """Require at least one explicitly listed permission."""
+    allowed = set(permission_names)
+
+    def dependency(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.is_superuser:
+            return current_user
+        if get_user_permissions(current_user).isdisjoint(allowed):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )
+        return current_user
+
     return dependency

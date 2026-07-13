@@ -1,4 +1,4 @@
-﻿# Node / Next
+# Node / Next
 node_modules/
 .next/
 dist/
@@ -11,6 +11,7 @@ yarn-error.log*
 __pycache__/
 *.pyc
 .pytest_cache/
+.tmp/
 .mypy_cache/
 .ruff_cache/
 .venv/
@@ -30,6 +31,7 @@ venv/
 
 # Logs
 logs/
+.runtime/
 *.log
 
 # OS / IDE
@@ -37,6 +39,7 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+.claude/
 
 # Coverage
 coverage/

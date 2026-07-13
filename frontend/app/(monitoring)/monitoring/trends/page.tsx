@@ -338,7 +338,7 @@ export default function TrendsPage() {
               fontWeight: 650,
             }}>
               {directoryState === 'loading' || trendState === 'loading'
-                ? 'Loading live monitoring data...'
+                ? <div className="skeleton" style={{ width: 140, height: 16, borderRadius: 8, display: 'inline-block', verticalAlign: 'middle' }} />
                 : apiMessage}
             </div>
           )}
@@ -349,7 +349,7 @@ export default function TrendsPage() {
               {TREND_PARAMETERS.map(p => {
                 const active = p === parameter
                 return (
-                  <button key={p} onClick={() => setParameter(p)} className="pressable-premium" style={{
+                  <button type="button" key={p} onClick={() => setParameter(p)} className="pressable-premium" style={{
                     border: `1px solid ${active ? theme.accent : C.cardBorder}`,
                     background: active ? theme.tint : '#fff',
                     color: active ? theme.accent : C.textBody,
@@ -368,7 +368,7 @@ export default function TrendsPage() {
         </div>
 
         {/* KPI summary row */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
+        <div className="stagger-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
           <Kpi label="Current Demand" value={profile.currentDemand} detail="Live load" progress={82} accent={theme.accent}/>
           <Kpi label="Today Energy"   value={profile.todayEnergy}   detail="Daily use" progress={74} accent={theme.accent}/>
           <Kpi label="Peak Demand"    value={profile.peakDemand}    detail="Peak band" progress={88} accent={theme.accent}/>
@@ -410,7 +410,7 @@ export default function TrendsPage() {
         </div>
 
         {/* Comparison + Power quality */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16 }}>
+        <div className="stagger-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16 }}>
           <div className="chart-card" style={{
             borderRadius: C.radius.lg, padding: 18,
           }}>
@@ -473,7 +473,7 @@ export default function TrendsPage() {
             const th = TAB_THEME[t]
             const label = t === 'factory' ? 'Sites' : t === 'substation' ? 'Substations' : 'Main Substation'
             return (
-              <button key={t} onClick={() => { setTab(t); setSearch('') }} className="pressable-premium" style={{
+              <button type="button" key={t} onClick={() => { setTab(t); setSearch('') }} className="pressable-premium" style={{
                 flex: 1, cursor: 'pointer', borderRadius: C.radius.md,
                 border: `1.5px solid ${active ? th.accent : C.cardBorder}`,
                 background: active ? th.tint : '#fff',
@@ -517,7 +517,7 @@ export default function TrendsPage() {
           ) : visibleSelectorItems.map(item => {
             const active = item.name === scopeName
             return (
-              <button key={item.key} onClick={() => selectName(item.name)} className="pressable-premium selector-row-premium" data-active={active} style={{
+              <button type="button" key={item.key} onClick={() => selectName(item.name)} className="pressable-premium selector-row-premium" data-active={active} style={{
                 display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left',
                 cursor: 'pointer', borderRadius: C.radius.sm,
                 border: `1px solid ${active ? theme.accent : 'transparent'}`,
@@ -554,7 +554,7 @@ function Segmented({ options, value, onChange, accent }: {
       {options.map(o => {
         const active = o === value
         return (
-          <button key={o} onClick={() => onChange(o)} className="pressable-premium" style={{
+          <button type="button" key={o} onClick={() => onChange(o)} className="pressable-premium" style={{
             border: 'none', cursor: 'pointer', borderRadius: C.radius.sm,
             background: active ? '#fff' : 'transparent',
             color: active ? accent : C.textMuted,

@@ -1,16 +1,14 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import { apiLogin } from '@/lib/api'
-import { setToken } from '@/lib/auth'
+import { apiFetch, apiLogin } from '@/lib/api'
+import { removeToken, setToken } from '@/lib/auth'
 
 // Dev-only bypass: set NEXT_PUBLIC_DEV_AUTH_BYPASS=true in .env.local
 // Resolved at build time — undefined in production builds unless explicitly set
 const DEV_BYPASS = process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true'
 
 export default function LoginPage() {
-  const router = useRouter()
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw]     = useState(false)
@@ -24,8 +22,13 @@ export default function LoginPage() {
     try {
       const data = await apiLogin(email, password)
       setToken(data.access_token)
-      router.push('/monitoring')
+
+      // Validate the session before leaving this page. Using a full navigation
+      // ensures middleware sees the cookie written by setToken.
+      await apiFetch('/auth/me', {}, data.access_token)
+      window.location.assign('/monitoring')
     } catch (err: unknown) {
+      removeToken()
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
       setLoading(false)
@@ -34,7 +37,7 @@ export default function LoginPage() {
 
   function handleDevBypass() {
     setToken('dev-bypass-token')
-    router.push('/monitoring')
+    window.location.assign('/monitoring')
   }
 
   const inputStyle: React.CSSProperties = {

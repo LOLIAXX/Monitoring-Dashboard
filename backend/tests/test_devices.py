@@ -8,7 +8,7 @@ from app.models.company import Company, Device, Site
 from app.models.permission import Permission, RolePermission
 from app.models.role import Role, UserRole
 from app.models.user import User
-from tests.conftest import _Session
+from conftest import _Session
 
 
 def _get_or_create(db, model, **kwargs):

@@ -3,17 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { getToken, removeToken } from '@/lib/auth'
-import { apiFetch } from '@/lib/api'
+import { useAuthGuard } from '@/lib/useAuthGuard'
 import { C } from '@/components/monitoring/monitoringColors'
-
-interface UserInfo {
-  id: number
-  email: string
-  full_name?: string | null
-  is_superuser: boolean
-  permissions: string[]
-}
 
 const NAV = [
   { label: 'Overview',    href: '/dashboard'   },
@@ -26,22 +17,7 @@ const NAV = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router   = useRouter()
   const pathname = usePathname()
-  const [user, setUser]     = useState<UserInfo | null>(null)
-  const [denied, setDenied] = useState(false)
-
-  useEffect(() => {
-    const token = getToken()
-    if (!token) { router.push('/login'); return }
-    apiFetch<UserInfo>('/auth/me', {}, token)
-      .then(u => {
-        const hasAccess = u.is_superuser || u.permissions?.includes('admin.access')
-        if (!hasAccess) { setDenied(true); return }
-        setUser(u)
-      })
-      .catch(() => { removeToken(); router.push('/login') })
-  }, [router])
-
-  function logout() { removeToken(); router.push('/login') }
+  const { user, denied, logout } = useAuthGuard(true)
 
   if (denied) {
     return (

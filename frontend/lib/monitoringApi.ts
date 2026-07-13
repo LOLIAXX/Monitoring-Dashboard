@@ -37,6 +37,47 @@ export interface MonitoringTrendPoint {
   quality?: string | null
 }
 
+export interface GrafanaPanelSummary {
+  id?: number | null
+  title?: string | null
+  type?: string | null
+  gridPos?: {
+    x?: number
+    y?: number
+    w?: number
+    h?: number
+  } | null
+  datasource?: string | null
+  targets?: any[]
+  fieldConfig?: {
+    defaults?: {
+      color?: { fixedColor?: string; mode?: string }
+      unit?: string
+      min?: number
+      max?: number
+      thresholds?: { steps?: Array<{ color?: string; value?: number | null }> }
+    }
+  } | null
+  options?: Record<string, unknown> | null
+}
+
+export interface GrafanaDashboardSummary {
+  uid?: string | null
+  title?: string | null
+  url?: string | null
+  time?: { from?: string; to?: string } | null
+  timezone?: string | null
+  panel_count: number
+  panels: GrafanaPanelSummary[]
+}
+
+export interface GrafanaDashboardTestResponse {
+  configured: boolean
+  reachable: boolean
+  dashboard?: GrafanaDashboardSummary | null
+  message: string
+}
+
 function hasItems<T>(value: unknown): value is { items: T[] } {
   return (
     typeof value === 'object' &&
@@ -88,4 +129,26 @@ export async function fetchMonitoringTrends(
   })
   const response = await apiFetch<unknown>(`/monitoring/trends?${query.toString()}`, {}, token)
   return hasPoints(response) ? response.points : []
+}
+
+export async function fetchGrafanaDashboardTest(
+  token: string | null,
+  uid: string,
+): Promise<GrafanaDashboardTestResponse> {
+  const query = new URLSearchParams({ uid })
+  return apiFetch<GrafanaDashboardTestResponse>(
+    `/monitoring/grafana/test-dashboard?${query.toString()}`,
+    {},
+    token,
+  )
+}
+
+export async function fetchGrafanaQuery(
+  token: string | null,
+  payload: any,
+): Promise<any> {
+  return apiFetch<any>('/monitoring/grafana/query', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }, token)
 }

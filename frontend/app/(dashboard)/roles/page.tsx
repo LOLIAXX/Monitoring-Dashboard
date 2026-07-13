@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState } from 'react'
 import { getToken } from '@/lib/auth'
@@ -157,7 +157,7 @@ export default function RolesPage() {
             <div style={{ borderTop: '1px solid #E2E8F0', marginTop: 8, paddingTop: 16 }}>
               <p style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 600, color: '#374151' }}>Permissions</p>
               {permError && <div style={{ background: '#FEF2F2', color: '#991B1B', borderRadius: 6, padding: '8px 12px', fontSize: 12, marginBottom: 12 }}>{permError}</div>}
-              {permLoading ? <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>Loading...</p> : (
+              {permLoading ? <div className="skeleton" style={{ width: '100%', height: 48, borderRadius: 8, opacity: 0.5 }} /> : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {orderedKeys.map(key => (
                     <div key={key}>

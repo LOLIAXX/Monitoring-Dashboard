@@ -1,12 +1,34 @@
 
-const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000'
+export const API_BASE_PATH = '/api/backend'
+
+const EXPECTED_BACKEND_SERVICE = 'energy-monitoring-api'
+
+interface BackendHealth {
+  status?: unknown
+  service?: unknown
+}
+
+export async function isBackendConnected(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(API_BASE_PATH + '/health', {
+      cache: 'no-store',
+      signal,
+    })
+    if (!response.ok) return false
+
+    const health = await response.json() as BackendHealth
+    return health.status === 'ok' && health.service === EXPECTED_BACKEND_SERVICE
+  } catch {
+    return false
+  }
+}
 
 export async function apiLogin(
   email: string,
   password: string,
 ): Promise<{ access_token: string; token_type: string }> {
   const body = new URLSearchParams({ username: email, password })
-  const res = await fetch(`${API_URL}/auth/login`, {
+  const res = await fetch(`${API_BASE_PATH}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
@@ -29,7 +51,7 @@ export async function apiFetch<T>(
   }
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers })
+  const res = await fetch(`${API_BASE_PATH}${path}`, { ...options, headers })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }))
     throw new Error((err as { detail?: string }).detail ?? `HTTP ${res.status}`)

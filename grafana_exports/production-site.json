@@ -1,0 +1,481 @@
+{
+  "title": "Production Site",
+  "uid": "production-site",
+  "tags": [
+    "production",
+    "site"
+  ],
+  "schemaVersion": 39,
+  "time": {
+    "from": "2026-05-14T00:00:00.000Z",
+    "to": "2026-05-19T23:59:59.000Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "site_id",
+        "type": "query",
+        "query": "SELECT site_name AS __text, id AS __value FROM public.sites WHERE site_name NOT ILIKE '%post%' AND site_name NOT ILIKE '%jk%' AND site_name NOT ILIKE '%sub_main%'",
+        "datasource": {
+          "type": "postgres",
+          "uid": "cfqvpnpxgmz9cc"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "title": "Production Site: Active Power Gauge",
+      "type": "gauge",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (t.circuit_id, t.tag_name)\n         c.site_id, t.circuit_id, t.tag_name, r.value\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN LATERAL (\n    SELECT last_value AS value FROM public.readings_1hour_view\n    WHERE opc_id = t.id AND $__timeFilter(bucket) ORDER BY bucket DESC LIMIT 1\n  ) r ON true\n  WHERE t.is_active = true\n    AND lower(t.tag_name) = 'active_power_iii'\n    AND c.site_id = $site_id\n  ORDER BY t.circuit_id, t.tag_name, r.value\n)\nSELECT COALESCE(SUM(latest.value), 0) AS \"active_power_kw\" FROM latest;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#10B981"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatt"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false
+      }
+    },
+    {
+      "id": 3,
+      "title": "Production Site: Daily Energy KPI",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH bounds AS (\n  SELECT date_trunc('day', MAX(bucket)) AS day_start, MAX(bucket) AS now_ts\n  FROM public.readings_1hour_view WHERE $__timeFilter(bucket)\n),\nper_opc AS (\n  SELECT t.circuit_id, t.tag_name, MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN public.readings_1hour_view a ON a.opc_id = t.id\n  CROSS JOIN bounds b\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND c.site_id = $site_id\n    AND a.bucket BETWEEN b.day_start AND b.now_ts\n  GROUP BY t.id, t.circuit_id, t.tag_name\n),\ndedup AS (\n  SELECT DISTINCT ON (circuit_id, tag_name) energy_kwh\n  FROM per_opc ORDER BY circuit_id, tag_name, energy_kwh DESC\n)\nSELECT SUM(energy_kwh) / 1000.0 AS \"daily_energy_mwh\" FROM dedup;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3B82F6"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "mwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Production Site: Active Power Trend",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc AS (\n  SELECT $__timeGroup(a.bucket, $__interval) AS \"time\", \n         t.circuit_id, t.tag_name, AVG(a.avg_value) AS value\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  JOIN public.circuits c ON c.id = t.circuit_id\n  WHERE $__timeFilter(a.bucket)\n    AND lower(t.tag_name) = 'active_power_iii'\n    AND c.site_id = $site_id\n  GROUP BY \"time\", t.circuit_id, t.tag_name\n)\nSELECT \"time\", SUM(value) AS \"value_kw\"\nFROM per_opc\nGROUP BY \"time\"\nORDER BY \"time\";",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#06B6D4"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "unit": "kwatt"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Production Site: Energy Trend",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH per_opc_bucket AS (\n  SELECT $__timeGroup(a.bucket, $__interval) AS \"time\",\n         t.id AS opc_id,\n         MAX(a.max_value) - MIN(a.min_value) AS energy_kwh\n  FROM public.readings_1hour_view a\n  JOIN public.opc_tags t ON t.id = a.opc_id\n  JOIN public.circuits c ON c.id = t.circuit_id\n  WHERE lower(t.tag_name) = 'active_energy'\n    AND $__timeFilter(a.bucket)\n    AND c.site_id = $site_id\n  GROUP BY 1, t.id\n)\nSELECT \"time\", SUM(energy_kwh) AS \"energy_kwh\"\nFROM per_opc_bucket\nGROUP BY \"time\"\nORDER BY \"time\";",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8B5CF6"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Production Site: Load Factor",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "SELECT\n  $__timeGroup(a.bucket, $__interval) AS \"time\",\n  CASE WHEN MAX(a.max_value) > 0 THEN GREATEST(0, AVG(a.avg_value))/MAX(a.max_value) END AS \"load_factor\"\nFROM public.readings_1hour_view a\nJOIN public.opc_tags t ON t.id = a.opc_id\nJOIN public.circuits c ON c.id = t.circuit_id\nWHERE $__timeFilter(a.bucket)\n  AND lower(t.tag_name) = 'active_power_iii'\n  AND c.site_id = $site_id\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F43F5E"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Production Site: Min-to-Max",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "SELECT\n  $__timeGroup(a.bucket, $__interval) AS \"time\",\n  CASE WHEN MAX(a.max_value) > 0 THEN GREATEST(0, MIN(a.min_value))/MAX(a.max_value) END AS \"min_to_max\"\nFROM public.readings_1hour_view a\nJOIN public.opc_tags t ON t.id = a.opc_id\nJOIN public.circuits c ON c.id = t.circuit_id\nWHERE $__timeFilter(a.bucket)\n  AND lower(t.tag_name) = 'active_power_iii'\n  AND c.site_id = $site_id\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F59E0B"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "axisPlacement": "auto",
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 101,
+      "title": "Current L1",
+      "type": "bargauge",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (t.circuit_id, t.tag_name)\n         c.site_id, t.circuit_id, t.tag_name, r.value\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN LATERAL (\n    SELECT last_value AS value FROM public.readings_1hour_view\n    WHERE opc_id = t.id AND $__timeFilter(bucket) ORDER BY bucket DESC LIMIT 1\n  ) r ON true\n  WHERE t.is_active = true\n    AND lower(t.tag_name) = 'current_l1'\n    AND c.site_id = $site_id\n  ORDER BY t.circuit_id, t.tag_name, r.value\n)\nSELECT COALESCE(SUM(latest.value), 0) AS \"current_l1_a\" FROM latest;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F59E0B"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "amp"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 102,
+      "title": "Current L2",
+      "type": "bargauge",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (t.circuit_id, t.tag_name)\n         c.site_id, t.circuit_id, t.tag_name, r.value\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN LATERAL (\n    SELECT last_value AS value FROM public.readings_1hour_view\n    WHERE opc_id = t.id AND $__timeFilter(bucket) ORDER BY bucket DESC LIMIT 1\n  ) r ON true\n  WHERE t.is_active = true\n    AND lower(t.tag_name) = 'current_l2'\n    AND c.site_id = $site_id\n  ORDER BY t.circuit_id, t.tag_name, r.value\n)\nSELECT COALESCE(SUM(latest.value), 0) AS \"current_l2_a\" FROM latest;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F43F5E"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "amp"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 103,
+      "title": "Current L3",
+      "type": "bargauge",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "cfqvpnpxgmz9cc"
+          },
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (t.circuit_id, t.tag_name)\n         c.site_id, t.circuit_id, t.tag_name, r.value\n  FROM public.opc_tags t\n  JOIN public.circuits c ON c.id = t.circuit_id\n  JOIN LATERAL (\n    SELECT last_value AS value FROM public.readings_1hour_view\n    WHERE opc_id = t.id AND $__timeFilter(bucket) ORDER BY bucket DESC LIMIT 1\n  ) r ON true\n  WHERE t.is_active = true\n    AND lower(t.tag_name) = 'current_l3'\n    AND c.site_id = $site_id\n  ORDER BY t.circuit_id, t.tag_name, r.value\n)\nSELECT COALESCE(SUM(latest.value), 0) AS \"current_l3_a\" FROM latest;",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8B5CF6"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "amp"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "showUnfilled": true
+      }
+    }
+  ]
+}

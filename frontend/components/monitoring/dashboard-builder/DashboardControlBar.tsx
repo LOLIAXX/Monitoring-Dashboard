@@ -1,52 +1,49 @@
 'use client'
 
-/**
- * DashboardControlBar — UI-only header / control strip for the overview shell.
- *
- * Purely presentational: a title block on the left and an optional right slot
- * (used by the page to show a build-mode badge + live clock). No filters are
- * wired to any backend yet — controls will be added per-card during the
- * card-by-card build process.
- */
 import type { ReactNode } from 'react'
 import { L, C } from '@/components/monitoring/monitoringColors'
 
 export default function DashboardControlBar({
   title,
   subtitle,
+  badge,
   rightSlot,
 }: {
   title: string
   subtitle?: string
+  badge?: ReactNode
   rightSlot?: ReactNode
 }) {
   return (
     <header
       style={{
         display: 'flex',
-        alignItems: 'flex-start',
+        alignItems: 'stretch',
         justifyContent: 'space-between',
-        gap: 16,
+        gap: 20,
         flexWrap: 'wrap',
-        padding: '16px 18px',
+        padding: '18px 20px',
         borderRadius: L.r.xl,
-        background: C.cardBg,
-        border: `1px solid ${C.cardBorder}`,
-        boxShadow: C.cardShadow,
+        background: 'linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,251,255,0.90))',
+        border: `1px solid ${C.cardBorderPremium}`,
+        boxShadow: C.cardShadowPremium,
       }}
     >
-      <div>
-        <h1 style={{ fontFamily: L.headFont, fontSize: 24, fontWeight: 700, color: L.onSurface, margin: '0 0 4px', lineHeight: 1.2 }}>
-          {title}
-        </h1>
+      <div style={{ display: 'flex', minWidth: 260, maxWidth: 560, flex: '1 1 340px', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: subtitle ? 5 : 0 }}>
+          <h1 style={{ fontFamily: L.headFont, fontSize: 24, fontWeight: 850, letterSpacing: '-0.018em', color: L.onSurface, margin: 0, lineHeight: 1.08 }}>
+            {title}
+          </h1>
+          {badge}
+        </div>
         {subtitle && (
-          <p style={{ margin: 0, fontFamily: "'Inter',sans-serif", fontSize: 13, color: L.onSurfaceVar }}>
+          <p style={{ maxWidth: 620, margin: 0, fontFamily: "'Inter',sans-serif", fontSize: 12.5, color: L.onSurfaceVar, lineHeight: 1.5 }}>
             {subtitle}
           </p>
         )}
       </div>
       {rightSlot && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flex: '1 1 620px', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
           {rightSlot}
         </div>
       )}

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useState } from 'react'
 import { getToken } from '@/lib/auth'
@@ -82,7 +82,12 @@ export default function FactoriesPage() {
 
   const unassigned = users.filter(u => !access.find(a => a.user_id === u.id))
 
-  if (loading) return <div style={{ color: '#64748B', padding: 40, textAlign: 'center' }}>Loading...</div>
+  if (loading) return (
+    <div style={{ padding: 40, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="skeleton" style={{ height: 48, borderRadius: 12, opacity: 0.5 }} />
+      <div className="skeleton" style={{ height: 200, borderRadius: 12, opacity: 0.3 }} />
+    </div>
+  )
 
   return (
     <div>
@@ -135,7 +140,7 @@ export default function FactoriesPage() {
 
           <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 600, color: '#374151' }}>Current Access ({access.length})</p>
           {accessError && <div style={{ background: '#FEF2F2', color: '#991B1B', borderRadius: 6, padding: '8px 12px', fontSize: 12, marginBottom: 10 }}>{accessError}</div>}
-          {accessLoading ? <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>Loading...</p>
+          {accessLoading ? <div className="skeleton" style={{ width: '100%', height: 24, borderRadius: 6, opacity: 0.5 }} />
             : access.length === 0
               ? <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', textAlign: 'center', padding: '20px 0' }}>No users assigned yet.</p>
               : <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

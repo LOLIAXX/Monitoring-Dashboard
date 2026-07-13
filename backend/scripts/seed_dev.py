@@ -25,7 +25,9 @@ from app.db.database import SessionLocal
 from app.db.seed import DEMO_USERS, run_seed
 
 ADMIN_EMAIL    = os.getenv("SEED_ADMIN_EMAIL",    "admin@example.com")
-ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD", "admin1234")
+ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD")
+if not ADMIN_PASSWORD:
+    sys.exit("Set SEED_ADMIN_PASSWORD before running this dev seed script.")
 SEED_DEMOS     = os.getenv("SEED_DEMOS", "true").lower() != "false"
 
 db = SessionLocal()
@@ -40,10 +42,10 @@ try:
     print("=" * 60)
     print("  Seed complete — energy_app_db")
     print("=" * 60)
-    print(f"  Admin login : {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
+    print(f"  Admin login : {ADMIN_EMAIL} / (hidden)")
     print("  Factory     : Amol Dairy Kalleh Factory (AMOL_DAIRY_KALLEH)")
     if SEED_DEMOS:
-        print(f"  Demo users  : {len(DEMO_USERS)} created (password: Demo@2024!)")
+        print(f"  Demo users  : {len(DEMO_USERS)} created")
         for u in DEMO_USERS:
             print(f"    {u['email']:<42} [{u['role']}]")
     print("=" * 60)

@@ -1,8 +1,8 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useState } from 'react'
 import { getToken } from '@/lib/auth'
-import { apiFetch } from '@/lib/api'
+import { API_BASE_PATH, apiFetch, isBackendConnected } from '@/lib/api'
 import { C } from '@/components/monitoring/monitoringColors'
 
 interface Stats { users: number; roles: number; permissions: number; factories: number }
@@ -35,10 +35,13 @@ export default function DashboardPage() {
   const [apiOk, setApiOk] = useState<boolean | null>(null)
 
   useEffect(() => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000'
-    fetch(`${base}/health`).then(r => setApiOk(r.ok)).catch(() => setApiOk(false))
+    const checkConnection = () => {
+      void isBackendConnected().then(setApiOk)
+    }
+    checkConnection()
+    const connectionTimer = window.setInterval(checkConnection, 10_000)
     const token = getToken()
-    if (!token) return
+    if (!token) return () => window.clearInterval(connectionTimer)
     Promise.allSettled([
       apiFetch<unknown[]>('/users/', {}, token),
       apiFetch<unknown[]>('/roles/', {}, token),
@@ -50,6 +53,7 @@ export default function DashboardPage() {
       permissions: p.status === 'fulfilled' ? p.value.length : 0,
       factories:   f.status === 'fulfilled' ? f.value.length : 0,
     }))
+    return () => window.clearInterval(connectionTimer)
   }, [])
 
   return (
@@ -72,7 +76,7 @@ export default function DashboardPage() {
           </span>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: C.textMuted }}>
-          API endpoint: {process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000'}
+          API endpoint: {API_BASE_PATH} (same-origin proxy)
         </p>
       </div>
     </div>

@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useAuthGuard } from '@/lib/useAuthGuard'
-import SiteFactorySelector from '@/components/monitoring/SiteFactorySelector'
+import TopBarSiteSelector from '@/components/monitoring/TopBarSiteSelector'
+import TopBarUserProfile from '@/components/monitoring/TopBarUserProfile'
 import MonitoringFeatureSidebar from '@/components/monitoring/MonitoringFeatureSidebar'
 import { NAV_GROUPS } from '@/components/monitoring/monitoringNav'
 import { C } from '@/components/monitoring/monitoringColors'
@@ -52,43 +53,41 @@ export default function MonitoringLayout({ children }: { children: React.ReactNo
     localStorage.setItem(LS_KEY, key); localStorage.setItem(LS_KEY_NAME, name)
   }
 
-  const featureVisible = selectedKey !== null
+  const featureVisible = true
   const pageLabel      = resolvePageLabel(pathname)
   const hasAdminAccess = (user?.permissions?.includes('admin.access') ?? false) || (user?.is_superuser ?? false)
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI','Inter',sans-serif", position: 'relative' }}>
-      <SiteFactorySelector selectedKey={selectedKey} onSelect={handleSiteSelect} userInitial={user?.email?.[0]?.toUpperCase() ?? '?'} />
 
       {featureVisible && (
-        <MonitoringFeatureSidebar
-          hasAdminAccess={hasAdminAccess}
-          userName={user?.full_name ?? user?.email ?? ''}
-          userEmail={user?.email ?? ''}
-          onLogout={logout}
-        />
+        <MonitoringFeatureSidebar />
       )}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
-        <header style={{ height: 64, background: C.headerBg, borderBottom: `1px solid ${C.headerBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 28px', flexShrink: 0 }}>
+        <header style={{ height: 64, background: '#FFFFFF', borderBottom: `1px solid #E2E8F0`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 28px', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 11, color: C.sidebarTextMuted, fontWeight: 500, letterSpacing: '0.02em' }}>Sonergy Monitoring</span>
-            <span style={{ color: 'rgba(255,255,255,0.15)', fontSize: 16 }}>/</span>
-            <h1 style={{ fontSize: 15, fontWeight: 600, color: '#fff', margin: 0 }}>{pageLabel}</h1>
+            <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500, letterSpacing: '0.02em' }}>Sonergy Monitoring</span>
+            <span style={{ color: '#E2E8F0', fontSize: 16 }}>/</span>
+            <h1 style={{ fontSize: 15, fontWeight: 600, color: '#0F172A', margin: 0 }}>{pageLabel}</h1>
             {featureVisible && selectedName && selectedName !== 'All Sites' && (
-              <><span style={{ color: 'rgba(255,255,255,0.15)', fontSize: 16 }}>/</span><span style={{ fontSize: 13, color: C.sidebarTextDim }}>{selectedName}</span></>
+              <><span style={{ color: '#E2E8F0', fontSize: 16 }}>/</span><span style={{ fontSize: 13, color: '#64748B' }}>{selectedName}</span></>
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: C.success, display: 'inline-block', animation: 'pulse-dot 2s ease-in-out infinite' }}/>
-              <span style={{ fontSize: 11, color: C.success, fontWeight: 700, letterSpacing: '0.07em' }}>LIVE</span>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#F97316', display: 'inline-block', animation: 'pulse-dot 2s ease-in-out infinite' }}/>
+              <span style={{ fontSize: 11, color: '#F97316', fontWeight: 700, letterSpacing: '0.07em' }}>LIVE</span>
             </div>
             {featureVisible && (
-              <span style={{ background: selectedKey === 'all' ? 'rgba(255,255,255,0.07)' : C.skyDim, color: selectedKey === 'all' ? C.sidebarTextDim : C.sky, borderRadius: C.radius.pill, padding: '3px 12px', fontSize: 11.5, fontWeight: 600, border: `1px solid ${selectedKey === 'all' ? C.sidebarBorder : 'rgba(14,165,233,0.28)'}` }}>
-                {selectedKey === 'all' ? 'All Sites' : selectedName}
-              </span>
+              <TopBarSiteSelector selectedKey={selectedKey} selectedName={selectedName} onSelect={handleSiteSelect} />
             )}
+            <TopBarUserProfile
+              userName={user?.full_name ?? user?.email ?? ''}
+              userEmail={user?.email ?? ''}
+              hasAdminAccess={hasAdminAccess}
+              onLogout={logout}
+            />
           </div>
         </header>
         <main className="sonergy-page" style={{ flex: 1, overflow: 'auto', padding: 24, background: C.pageBgPremium }}>

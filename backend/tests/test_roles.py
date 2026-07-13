@@ -7,7 +7,7 @@ from app.main import app
 from app.models.permission import Permission, RolePermission
 from app.models.role import Role, UserRole
 from app.models.user import User
-from tests.conftest import _Session
+from conftest import _Session
 
 
 @pytest.fixture(scope="module", autouse=True)
