@@ -11,6 +11,7 @@ from app.models.measurement import EnergyMeasurement
 from app.models.permission import Permission, RolePermission
 from app.models.role import Role, UserRole
 from app.models.user import User
+from app.services.monitoring import _normalize_trend_aggregation, _parameter_filter_clause
 from conftest import _Session
 
 
@@ -21,6 +22,21 @@ def _get_or_create(db, model, **kwargs):
         db.add(obj)
         db.flush()
     return obj
+
+
+def test_canonical_parameter_filter_accepts_grafana_data_type_alias():
+    clause, params = _parameter_filter_clause("active_power")
+
+    assert "lower(t.tag_name) = :canonical_tag" in clause
+    assert "lower(t.data_type) = :parameter" in clause
+    assert params == {"canonical_tag": "active_power_iii", "parameter": "active_power"}
+
+
+def test_trend_aggregation_is_whitelisted():
+    assert _normalize_trend_aggregation("average") == "average"
+    assert _normalize_trend_aggregation("MIN") == "min"
+    assert _normalize_trend_aggregation("max") == "max"
+    assert _normalize_trend_aggregation("unsupported") == "average"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -158,6 +174,7 @@ def test_monitoring_sites_requires_energy_read(client):
     [
         "/monitoring/sites",
         "/monitoring/targets",
+        "/monitoring/metric-types",
         "/monitoring/latest",
         "/monitoring/trends",
         "/monitoring/overview",
@@ -171,7 +188,7 @@ def test_monitoring_endpoints_return_expected_shape(client, path):
     data = r.json()
     assert isinstance(data, dict)
 
-    if path in {"/monitoring/sites", "/monitoring/targets", "/monitoring/latest", "/monitoring/kpis"}:
+    if path in {"/monitoring/sites", "/monitoring/targets", "/monitoring/metric-types", "/monitoring/latest", "/monitoring/kpis"}:
         assert "items" in data
         assert isinstance(data["items"], list)
     elif path == "/monitoring/trends":
@@ -183,6 +200,15 @@ def test_monitoring_endpoints_return_expected_shape(client, path):
     else:
         assert "data_available" in data
         assert "summary" in data
+
+
+def test_monitoring_metric_types_return_selector_metadata(client):
+    r = client.get("/monitoring/metric-types", headers=_auth())
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert items
+    assert {"parameter", "label", "unit", "tag_count"}.issubset(items[0])
+    assert all(item["parameter"] and item["tag_count"] >= 0 for item in items)
 
 
 def test_monitoring_latest_supports_optional_target_id(client, monitoring_target_ids):
@@ -218,6 +244,7 @@ def test_monitoring_trends_supports_query_params(client, monitoring_target_ids):
             "from": "2026-01-15T08:00:00+00:00",
             "to": "2026-01-15T10:00:00+00:00",
             "resolution": "raw",
+            "aggregation": "max",
             "limit": 2,
         },
         headers=_auth(),
@@ -227,6 +254,7 @@ def test_monitoring_trends_supports_query_params(client, monitoring_target_ids):
     assert data["target_id"] == monitoring_target_ids["measured"]
     assert data["parameter"] == "active_power"
     assert data["resolution"] == "raw"
+    assert data["aggregation"] == "max"
     assert len(data["points"]) <= 2
     assert all(p["parameter"] == "active_power" for p in data["points"])
 

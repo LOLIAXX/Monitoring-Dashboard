@@ -40,6 +40,11 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/
+.update/
+
+# Local design/source downloads and generated backups
+frontend/public/*.zip
+grafana_exports/*.backup-*.json
 
 # Coverage
 coverage/

@@ -39,7 +39,7 @@ def _role_read(role) -> RoleRead:
     )
 
 
-@router.get("/", response_model=list[RoleRead])
+@router.get("", response_model=list[RoleRead])
 def read_roles(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
@@ -49,7 +49,7 @@ def read_roles(
     return [_role_read(r) for r in list_roles(db, skip=skip, limit=limit)]
 
 
-@router.post("/", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
 def create_new_role(
     data: RoleCreate,
     db: Session = Depends(get_db),

@@ -37,6 +37,45 @@ export interface MonitoringTrendPoint {
   quality?: string | null
 }
 
+export type MonitoringTrendAggregation = 'average' | 'min' | 'max'
+
+export interface MonitoringMetricType {
+  parameter: string
+  label: string
+  unit?: string | null
+  tag_count: number
+}
+
+export type BaselineScope = 'factory' | 'all' | 'custom'
+export type BaselineResolution = '15m' | '1h' | '1d'
+export type BaselineMode = 'calculated' | 'manual'
+
+export interface BaselineTrendPoint {
+  timestamp: string
+  actual_kw: number
+}
+
+export interface BaselineAllocationItem {
+  site_id: number
+  site_name: string
+  share: number
+}
+
+export interface BaselineAnalysisResponse {
+  data_available: boolean
+  scope: BaselineScope
+  scope_label: string
+  factory_baseline_kw?: number | null
+  allocated_baseline_kw: number
+  allocation_method: string
+  allocation_coverage_pct: number
+  current_kw?: number | null
+  average_kw?: number | null
+  peak_kw?: number | null
+  points: BaselineTrendPoint[]
+  allocations: BaselineAllocationItem[]
+}
+
 export interface GrafanaPanelSummary {
   id?: number | null
   title?: string | null
@@ -78,6 +117,27 @@ export interface GrafanaDashboardTestResponse {
   message: string
 }
 
+export type GrafanaMappingStatus = 'matched' | 'ambiguous' | 'unmapped'
+
+export interface GrafanaDirectoryItem {
+  uid: string
+  title: string
+  url?: string | null
+  tags: string[]
+}
+
+export interface GrafanaDashboardResolution {
+  scope_name: string
+  scope_type: 'factory' | 'site' | 'substation' | 'main_substation'
+  status: GrafanaMappingStatus
+  expected_title: string
+  dashboard?: GrafanaDirectoryItem | null
+  candidates: GrafanaDirectoryItem[]
+  configured: boolean
+  reachable: boolean
+  message: string
+}
+
 function hasItems<T>(value: unknown): value is { items: T[] } {
   return (
     typeof value === 'object' &&
@@ -104,6 +164,11 @@ export async function fetchMonitoringTargets(token: string | null): Promise<Moni
   return hasItems<MonitoringTarget>(response) ? response.items : []
 }
 
+export async function fetchMonitoringMetricTypes(token: string | null): Promise<MonitoringMetricType[]> {
+  const response = await apiFetch<unknown>('/monitoring/metric-types', {}, token)
+  return hasItems<MonitoringMetricType>(response) ? response.items : []
+}
+
 export async function fetchMonitoringLatest(
   token: string | null,
   targetId: number,
@@ -118,17 +183,78 @@ export async function fetchMonitoringTrends(
     targetId: number
     parameter: string
     resolution: string
+    aggregation: MonitoringTrendAggregation
     limit: number
+    from?: string
+    to?: string
+    signal?: AbortSignal
   },
 ): Promise<MonitoringTrendPoint[]> {
   const query = new URLSearchParams({
     target_id: String(params.targetId),
     parameter: params.parameter,
     resolution: params.resolution,
+    aggregation: params.aggregation,
     limit: String(params.limit),
   })
-  const response = await apiFetch<unknown>(`/monitoring/trends?${query.toString()}`, {}, token)
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
+  const response = await apiFetch<unknown>(
+    `/monitoring/trends?${query.toString()}`,
+    { signal: params.signal },
+    token,
+  )
   return hasPoints(response) ? response.points : []
+}
+
+export async function fetchBaselineAnalysis(
+  token: string | null,
+  params: {
+    factoryBaselineKw?: number
+    baselineMode?: BaselineMode
+    customBaselineKw?: number
+    scope: BaselineScope
+    siteIds?: number[]
+    from: string
+    to: string
+    resolution: BaselineResolution
+    signal?: AbortSignal
+  },
+): Promise<BaselineAnalysisResponse> {
+  const query = new URLSearchParams({
+    scope: params.scope,
+    baseline_mode: params.baselineMode ?? 'calculated',
+    from: params.from,
+    to: params.to,
+    resolution: params.resolution,
+  })
+  if (params.factoryBaselineKw != null) query.set('factory_baseline_kw', String(params.factoryBaselineKw))
+  if (params.customBaselineKw != null) query.set('custom_baseline_kw', String(params.customBaselineKw))
+  for (const siteId of params.siteIds ?? []) query.append('site_ids', String(siteId))
+  return apiFetch<BaselineAnalysisResponse>(
+    `/monitoring/analysis/baseline?${query.toString()}`,
+    { signal: params.signal },
+    token,
+  )
+}
+
+export async function fetchGrafanaDashboardResolution(
+  token: string | null,
+  params: {
+    scopeName: string
+    scopeType: GrafanaDashboardResolution['scope_type']
+    signal?: AbortSignal
+  },
+): Promise<GrafanaDashboardResolution> {
+  const query = new URLSearchParams({
+    scope_name: params.scopeName,
+    scope_type: params.scopeType,
+  })
+  return apiFetch<GrafanaDashboardResolution>(
+    `/monitoring/grafana/resolve-dashboard?${query.toString()}`,
+    { signal: params.signal },
+    token,
+  )
 }
 
 export async function fetchGrafanaDashboardTest(

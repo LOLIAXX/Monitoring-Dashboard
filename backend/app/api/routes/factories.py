@@ -18,7 +18,7 @@ router = APIRouter(prefix="/factories", tags=["factories"])
 
 # ── User-scoped ───────────────────────────────────────────────────────────────
 
-@router.get("/", response_model=list[FactoryRead])
+@router.get("", response_model=list[FactoryRead])
 def list_my_factories(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -53,7 +53,7 @@ def get_factory(
 
 # ── Admin CRUD ────────────────────────────────────────────────────────────────
 
-@router.post("/", response_model=FactoryRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=FactoryRead, status_code=status.HTTP_201_CREATED)
 def create_factory(
     data: FactoryCreate,
     current_user: User = Depends(require_permission("factories.assign_users")),

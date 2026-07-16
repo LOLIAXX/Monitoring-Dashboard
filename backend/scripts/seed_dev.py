@@ -4,7 +4,7 @@ Seeds:
   - 3 legacy roles + 9 new roles (Super Admin, CEO, Energy Manager, …)
   - 19 legacy permissions + 20 new dot-notation permissions
   - Admin user with roles assigned
-  - Amol Dairy Kalleh Factory
+  - Kalleh Amol Dairy Factory
   - Admin assigned to factory (access_level=admin)
   - Demo users (one per new role) with viewer factory access
 
@@ -43,7 +43,7 @@ try:
     print("  Seed complete — energy_app_db")
     print("=" * 60)
     print(f"  Admin login : {ADMIN_EMAIL} / (hidden)")
-    print("  Factory     : Amol Dairy Kalleh Factory (AMOL_DAIRY_KALLEH)")
+    print("  Factory     : Kalleh Amol Dairy Factory (AMOL_DAIRY_KALLEH)")
     if SEED_DEMOS:
         print(f"  Demo users  : {len(DEMO_USERS)} created")
         for u in DEMO_USERS:

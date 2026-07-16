@@ -11,6 +11,8 @@ type UserRow = { id: number; email: string; full_name: string | null; is_active:
 type RoleRow = { id: number; name: string; is_system: boolean }
 type FactoryAccess = { factory_id: number; access_level: string; is_default: boolean }
 type FactoryRow = { id: number; code: string; name: string }
+type MonitoringSiteRow = { id: number; name: string; location: string | null; is_active: boolean }
+type MonitoringSiteAccess = { monitoring_site_id: number; site_name: string; access_level: string; is_default: boolean }
 type FormState = { email: string; full_name: string; password: string; is_active: boolean; is_superuser: boolean }
 const EMPTY: FormState = { email: '', full_name: '', password: '', is_active: true, is_superuser: false }
 
@@ -22,6 +24,7 @@ function RoleBadge({ name }: { name: string }) {
     'Energy Manager':    { bg: '#D1FAE5', color: '#065F46' },
     'Technical Manager': { bg: '#CFFAFE', color: '#155E75' },
     'Operator':          { bg: '#FEE2E2', color: '#991B1B' },
+    'Aris Team':         { bg: '#E0F2FE', color: '#075985' },
   }
   const c = map[name] ?? { bg: '#F1F5F9', color: '#475569' }
   return <span style={{ background: c.bg, color: c.color, borderRadius: 999, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>{name}</span>
@@ -48,13 +51,17 @@ export default function UsersPage() {
   const [userFactories, setUserFactories] = useState<FactoryAccess[]>([])
   const [factorySaving, setFactorySaving] = useState<number | null>(null)
   const [factoryError, setFactoryError] = useState<string | null>(null)
+  const [allMonitoringSites, setAllMonitoringSites] = useState<MonitoringSiteRow[]>([])
+  const [userMonitoringSites, setUserMonitoringSites] = useState<MonitoringSiteAccess[]>([])
+  const [monitoringSiteSaving, setMonitoringSiteSaving] = useState<number | null>(null)
+  const [monitoringSiteError, setMonitoringSiteError] = useState<string | null>(null)
 
   function openCreate() { setForm(EMPTY); setFormError(null); setModal('create') }
 
   function openEdit(row: UserRow) {
     setEditTarget(row)
     setForm({ email: row.email, full_name: row.full_name ?? '', password: '', is_active: row.is_active, is_superuser: row.is_superuser })
-    setFormError(null); setRolesError(null); setFactoryError(null); setRolesDirty(false)
+    setFormError(null); setRolesError(null); setFactoryError(null); setMonitoringSiteError(null); setRolesDirty(false)
     setModal('edit')
     const token = getToken()
     apiFetch<RoleRow[]>('/roles/', {}, token).then(d => setAllRoles(Array.isArray(d) ? d : []))
@@ -65,12 +72,18 @@ export default function UsersPage() {
     apiFetch<FactoryAccess[]>(`/users/${row.id}/factories`, {}, token)
       .then(d => setUserFactories(Array.isArray(d) ? d : []))
       .catch(() => setUserFactories([]))
+    apiFetch<{ items: MonitoringSiteRow[] }>('/monitoring/sites', {}, token)
+      .then(d => setAllMonitoringSites(Array.isArray(d?.items) ? d.items : []))
+      .catch(() => setAllMonitoringSites([]))
+    apiFetch<MonitoringSiteAccess[]>(`/users/${row.id}/monitoring-sites`, {}, token)
+      .then(d => setUserMonitoringSites(Array.isArray(d) ? d : []))
+      .catch(() => setUserMonitoringSites([]))
   }
 
   function closeModal() {
     if (rolesDirty) setRefreshKey(k => k + 1)
-    setModal(null); setEditTarget(null); setFormError(null); setRolesError(null); setFactoryError(null)
-    setRolesDirty(false); setUserRoles(new Set()); setUserFactories([])
+    setModal(null); setEditTarget(null); setFormError(null); setRolesError(null); setFactoryError(null); setMonitoringSiteError(null)
+    setRolesDirty(false); setUserRoles(new Set()); setUserFactories([]); setUserMonitoringSites([]); setAllMonitoringSites([])
   }
 
   async function handleSave() {
@@ -151,6 +164,50 @@ export default function UsersPage() {
       setUserFactories(prev => prev.map(f => ({ ...f, is_default: f.factory_id === factory.id })))
     } catch (e) { setFactoryError(e instanceof Error ? e.message : String(e)) }
     finally { setFactorySaving(null) }
+  }
+
+  async function toggleMonitoringSite(site: MonitoringSiteRow) {
+    if (!editTarget || monitoringSiteSaving !== null) return
+    setMonitoringSiteSaving(site.id); setMonitoringSiteError(null)
+    const existing = userMonitoringSites.find(item => item.monitoring_site_id === site.id)
+    try {
+      if (existing) {
+        await apiFetch(`/users/${editTarget.id}/monitoring-sites/${site.id}`, { method: 'DELETE' }, getToken())
+        setUserMonitoringSites(prev => prev.filter(item => item.monitoring_site_id !== site.id))
+      } else {
+        const created = await apiFetch<MonitoringSiteAccess>(`/users/${editTarget.id}/monitoring-sites`, {
+          method: 'POST',
+          body: JSON.stringify({
+            monitoring_site_id: site.id,
+            site_name: site.name,
+            access_level: 'viewer',
+            is_default: userMonitoringSites.length === 0,
+          }),
+        }, getToken())
+        setUserMonitoringSites(prev => [...prev, created])
+      }
+    } catch (e) { setMonitoringSiteError(e instanceof Error ? e.message : String(e)) }
+    finally { setMonitoringSiteSaving(null) }
+  }
+
+  async function setDefaultMonitoringSite(site: MonitoringSiteRow) {
+    if (!editTarget || monitoringSiteSaving !== null) return
+    const existing = userMonitoringSites.find(item => item.monitoring_site_id === site.id)
+    if (!existing) return
+    setMonitoringSiteSaving(site.id); setMonitoringSiteError(null)
+    try {
+      await apiFetch(`/users/${editTarget.id}/monitoring-sites`, {
+        method: 'POST',
+        body: JSON.stringify({
+          monitoring_site_id: existing.monitoring_site_id,
+          site_name: site.name,
+          access_level: existing.access_level,
+          is_default: true,
+        }),
+      }, getToken())
+      setUserMonitoringSites(prev => prev.map(item => ({ ...item, is_default: item.monitoring_site_id === site.id })))
+    } catch (e) { setMonitoringSiteError(e instanceof Error ? e.message : String(e)) }
+    finally { setMonitoringSiteSaving(null) }
   }
 
   const COLS: Column[] = [
@@ -240,6 +297,36 @@ export default function UsersPage() {
                             </button>
                           )}
                           {factorySaving === factory.id && <span style={{ fontSize: 11, color: '#94A3B8' }}>...</span>}
+                        </div>
+                      )
+                    })}
+                  </div>}
+            </div>
+            <div style={SEC}>
+              <p style={SH}>Monitoring Site Access</p>
+              <p style={{ margin: '-4px 0 10px', fontSize: 11.5, lineHeight: 1.5, color: '#64748B' }}>
+                Site-scoped roles can query only the telemetry sites selected here. No selection means no monitoring data.
+              </p>
+              {monitoringSiteError && <div style={ERR}>{monitoringSiteError}</div>}
+              {allMonitoringSites.length === 0
+                ? <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>No telemetry sites are available.</p>
+                : <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto', paddingRight: 2 }}>
+                    {allMonitoringSites.map(site => {
+                      const access = userMonitoringSites.find(item => item.monitoring_site_id === site.id)
+                      return (
+                        <div key={site.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, background: access ? '#F0F9FF' : '#F8FAFC', border: `1px solid ${access ? '#BAE6FD' : '#E2E8F0'}` }}>
+                          <input type="checkbox" checked={!!access} disabled={monitoringSiteSaving !== null} onChange={() => toggleMonitoringSite(site)} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 650, color: '#0F172A' }}>{site.name}</div>
+                            <div style={{ fontSize: 11, color: '#64748B' }}>Telemetry ID {site.id}{site.location ? ` · ${site.location}` : ''}</div>
+                          </div>
+                          {access && (
+                            <button type="button" onClick={() => setDefaultMonitoringSite(site)} disabled={monitoringSiteSaving !== null || access.is_default}
+                              style={{ fontSize: 11, fontWeight: 650, padding: '3px 8px', borderRadius: 4, border: '1px solid', cursor: access.is_default ? 'default' : 'pointer', background: access.is_default ? '#DCFCE7' : '#FFFFFF', color: access.is_default ? '#166534' : '#475569', borderColor: access.is_default ? '#BBF7D0' : '#CBD5E1' }}>
+                              {access.is_default ? 'Default' : 'Set default'}
+                            </button>
+                          )}
+                          {monitoringSiteSaving === site.id && <span style={{ fontSize: 11, color: '#64748B' }}>Saving…</span>}
                         </div>
                       )
                     })}

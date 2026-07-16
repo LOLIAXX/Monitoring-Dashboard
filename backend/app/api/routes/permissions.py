@@ -18,7 +18,7 @@ from app.services.permission_service import (
 router = APIRouter(prefix="/permissions", tags=["permissions"])
 
 
-@router.get("/", response_model=list[PermissionRead])
+@router.get("", response_model=list[PermissionRead])
 def read_permissions(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
@@ -28,7 +28,7 @@ def read_permissions(
     return list_permissions(db, skip=skip, limit=limit)
 
 
-@router.post("/", response_model=PermissionRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PermissionRead, status_code=status.HTTP_201_CREATED)
 def create_new_permission(
     data: PermissionCreate,
     db: Session = Depends(get_db),

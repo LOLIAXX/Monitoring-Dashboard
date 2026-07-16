@@ -32,7 +32,7 @@ in Phase B; this module exposes service functions only.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import bindparam, text
 from sqlalchemy.orm import Session
@@ -43,6 +43,8 @@ from app.schemas.monitoring import (
     FactoryOverviewSummary,
     PhaseCurrentItem,
     PhaseCurrentResult,
+    PhaseVoltageItem,
+    PhaseVoltageResult,
     PhaseImbalanceResult,
     SiteDashboardSummary,
     SiteEnergyShareItem,
@@ -60,6 +62,7 @@ PHASE_VOLTAGE_TAGS = ("voltage_phase_l1", "voltage_phase_l2", "voltage_phase_l3"
 # Pre-computed factory total circuits (see Database_structure / site map).
 CIRCUIT_TOTAL_POWER_CODE = "Total_KW_63"
 CIRCUIT_TOTAL_DAILY_ENERGY_CODE = "Total_Daily_MWh"
+TEHRAN_TIMEZONE = timezone(timedelta(hours=3, minutes=30))
 
 # Site-name classification: the "Sites" group excludes substations / JK /
 # sub_main rows so we never double-count feeder + post level energy.
@@ -367,35 +370,86 @@ def get_factory_period_energy(
         return float(value or 0.0)
 
 
-def get_factory_peak_demand(
-    db: Session, from_dt: datetime | None = None, to_dt: datetime | None = None
-) -> float:
-    """Peak factory demand (kW) over the window, from the 1-hour aggregate."""
+def get_factory_month_to_date_energy(db: Session) -> float:
+    """Factory energy for the Tehran calendar month containing latest telemetry.
+
+    The selected dashboard range must never affect this KPI. Using the latest
+    telemetry timestamp as the anchor also keeps restored/sample databases
+    internally consistent when their data is not at wall-clock ``now``.
+    """
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
             return 0.0
+        latest = _max_ts(query_db)
+    if latest is None:
+        return 0.0
+    latest_tehran = latest.replace(tzinfo=TEHRAN_TIMEZONE) if latest.tzinfo is None else latest.astimezone(TEHRAN_TIMEZONE)
+    month_start = latest_tehran.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return get_factory_period_energy(db, month_start, latest_tehran)
+
+
+def get_factory_peak_demand_with_time(
+    db: Session, from_dt: datetime | None = None, to_dt: datetime | None = None
+) -> tuple[float, datetime | None]:
+    """Peak factory demand (kW) over the window at one-minute resolution.
+
+    The ``Total_KW_63`` meter is the authoritative factory demand source.
+    Reading its one-minute maxima lets a fresh peak appear as soon as that
+    minute is aggregated, instead of waiting for the hourly roll-up and
+    avoids summing overlapping site and feeder measurements.
+    """
+    with _monitoring_query_db(db) as query_db:
+        if not _has_real_monitoring_schema(query_db):
+            return 0.0, None
         start, end = _resolve_window(query_db, from_dt, to_dt)
-        value = query_db.execute(
+        row = query_db.execute(
             text(
-                f"""
-                with per_bucket as (
-                    select a.bucket, sum(a.avg_value) as bucket_kw
-                    from public.readings_1hour_view a
-                    join public.opc_tags t on t.id = a.opc_id
-                    join public.circuits c on c.id = t.circuit_id
-                    join public.sites s on s.id = c.site_id
-                    where lower(t.tag_name) = :power_tag
-                      and (:start is null or a.bucket >= :start)
-                      and (:end is null or a.bucket <= :end)
-                      and {_SITE_EXCLUDE_CLAUSE}
-                    group by a.bucket
-                )
-                select coalesce(max(bucket_kw), 0) as peak from per_bucket
+                """
+                select a.max_value as peak_kw, a.bucket as peak_at
+                from public.readings_1min_view a
+                join public.opc_tags t on t.id = a.opc_id
+                join public.circuits c on c.id = t.circuit_id
+                where c.circuit_code = :factory_total_code
+                  and (:start is null or a.bucket >= :start)
+                  and (:end is null or a.bucket <= :end)
+                order by a.max_value desc, a.bucket asc
+                limit 1
                 """
             ),
-            {"power_tag": TAG_ACTIVE_POWER, "start": start, "end": end},
-        ).scalar()
-        return float(value or 0.0)
+            {"factory_total_code": CIRCUIT_TOTAL_POWER_CODE, "start": start, "end": end},
+        ).fetchone()
+        if row is not None and row.peak_kw is not None:
+            return float(row.peak_kw), row.peak_at
+
+        # Fresh installs may not have the 1-minute continuous aggregate yet.
+        # Preserve a useful result until it has caught up.
+        fallback = query_db.execute(
+            text(
+                """
+                select r.value as peak_kw, r.ts as peak_at
+                from public.readings r
+                join public.opc_tags t on t.id = r.opc_id
+                join public.circuits c on c.id = t.circuit_id
+                where c.circuit_code = :factory_total_code
+                  and (:start is null or r.ts >= :start)
+                  and (:end is null or r.ts <= :end)
+                order by r.value desc, r.ts asc
+                limit 1
+                """
+            ),
+            {"factory_total_code": CIRCUIT_TOTAL_POWER_CODE, "start": start, "end": end},
+        ).fetchone()
+        if fallback is None or fallback.peak_kw is None:
+            return 0.0, None
+        return float(fallback.peak_kw), fallback.peak_at
+
+
+def get_factory_peak_demand(
+    db: Session, from_dt: datetime | None = None, to_dt: datetime | None = None
+) -> float:
+    """Backward-compatible value-only peak-demand helper."""
+    peak_kw, _ = get_factory_peak_demand_with_time(db, from_dt, to_dt)
+    return peak_kw
 
 
 def get_factory_overview_summary(
@@ -409,17 +463,19 @@ def get_factory_overview_summary(
 
     power_kw, power_source, power_ts = get_factory_total_power_latest(db)
     daily_kwh, daily_source = get_factory_today_energy(db)
-    period_kwh = get_factory_period_energy(db, from_dt, to_dt)
-    peak_kw = get_factory_peak_demand(db, from_dt, to_dt)
+    month_to_date_kwh = get_factory_month_to_date_energy(db)
+    peak_kw, peak_at = get_factory_peak_demand_with_time(db, from_dt, to_dt)
 
     return FactoryOverviewSummary(
         data_available=True,
         factory_active_power_kw=power_kw,
         factory_power_source=power_source,
-        total_energy_kwh=period_kwh,
+        total_energy_kwh=month_to_date_kwh,
+        month_to_date_energy_kwh=month_to_date_kwh,
         daily_energy_kwh=daily_kwh,
         daily_energy_source=daily_source,
         peak_demand_kw=peak_kw,
+        peak_demand_at=peak_at,
         as_of=power_ts or as_of,
     )
 
@@ -430,7 +486,41 @@ def get_factory_power_trend(
     to_dt: datetime | None = None,
     resolution: str = "1h",
 ) -> list[DashboardTrendPoint]:
-    """Factory total active power per bucket (kW) from an aggregate view."""
+    """Factory active power per bucket (kW).
+
+    ``Total_KW_63`` is the plant's authoritative import meter.  Summing every
+    ``Active_Power_III`` tag at factory scope double-counts nested feeds
+    (site, JK, and substation measurements), so use that total-meter history
+    whenever it is present.  The historical aggregate sum remains a safe
+    fallback for installations that have not configured the total meter.
+    """
+    with _monitoring_query_db(db) as query_db:
+        if not _has_real_monitoring_schema(query_db):
+            return []
+        start, end = _resolve_window(query_db, from_dt, to_dt)
+        view = _power_trend_view(resolution)
+        rows = query_db.execute(
+            text(
+                f"""
+                select a.bucket, avg(a.avg_value) as value_kw
+                from {view} a
+                join public.opc_tags t on t.id = a.opc_id
+                join public.circuits c on c.id = t.circuit_id
+                where c.circuit_code = :code
+                  and (:start is null or a.bucket >= :start)
+                  and (:end is null or a.bucket <= :end)
+                group by a.bucket
+                order by a.bucket
+                """
+            ),
+            {"code": CIRCUIT_TOTAL_POWER_CODE, "start": start, "end": end},
+        ).fetchall()
+        if rows:
+            return [
+                DashboardTrendPoint(bucket=r.bucket, value=float(r.value_kw or 0.0))
+                for r in rows
+            ]
+
     return _power_trend(db, None, from_dt, to_dt, resolution)
 
 
@@ -440,22 +530,59 @@ def get_factory_energy_trend(
     to_dt: datetime | None = None,
     resolution: str = "1h",
 ) -> list[DashboardTrendPoint]:
-    """Factory energy per bucket (kWh), reset-robust ``MAX-MIN`` per opc."""
-    return _energy_trend(db, None, from_dt, to_dt, resolution)
+    """Factory interval energy matching the Factory Energy Grafana panel.
+
+    Grafana derives this series from the hourly aggregate's extrema, then
+    sums each OPC's ``MAX-MIN`` delta.  Doing the calculation from raw
+    readings changes both bucket boundaries and values when data arrives late,
+    so the overview uses the same aggregate-query semantics here.
+    """
+    with _monitoring_query_db(db) as query_db:
+        if not _has_real_monitoring_schema(query_db):
+            return []
+        start, end = _resolve_window(query_db, from_dt, to_dt)
+        interval = _bucket_interval(resolution)
+        rows = query_db.execute(
+            text(
+                """
+                with per_opc_bucket as (
+                    select time_bucket(cast(:interval as interval), a.bucket) as bucket,
+                           t.id as opc_id,
+                           max(a.max_value) - min(a.min_value) as energy_kwh
+                    from public.readings_1hour_view a
+                    join public.opc_tags t on t.id = a.opc_id
+                    where lower(t.tag_name) = :energy_tag
+                      and (:start is null or a.bucket >= :start)
+                      and (:end is null or a.bucket <= :end)
+                    group by 1, t.id
+                )
+                select bucket, sum(energy_kwh) as energy_kwh
+                from per_opc_bucket
+                group by bucket
+                order by bucket
+                """
+            ),
+            {"interval": interval, "energy_tag": TAG_ACTIVE_ENERGY, "start": start, "end": end},
+        ).fetchall()
+        return [
+            DashboardTrendPoint(bucket=r.bucket, value=float(r.energy_kwh or 0.0))
+            for r in rows
+        ]
 
 
 def get_site_energy_shares(
     db: Session,
     from_dt: datetime | None = None,
     to_dt: datetime | None = None,
+    site_ids: set[int] | None = None,
 ) -> list[SiteEnergyShareItem]:
     """Each production site's share (%) of period energy (dedup, ranked)."""
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
             return []
         start, end = _resolve_window(query_db, from_dt, to_dt)
-        rows = query_db.execute(
-            text(
+        site_clause = "and s.id in :site_ids" if site_ids is not None else ""
+        statement = text(
                 f"""
                 with per_opc as (
                     select c.site_id, t.circuit_id, t.tag_name,
@@ -479,6 +606,7 @@ def get_site_energy_shares(
                     from public.sites s
                     left join per_circuit_tag p on p.site_id = s.id
                     where {_SITE_EXCLUDE_CLAUSE}
+                      {site_clause}
                     group by s.id, s.site_name
                 )
                 select site_id, site_name, energy_kwh,
@@ -486,8 +614,17 @@ def get_site_energy_shares(
                 from site_energy
                 order by energy_kwh desc
                 """
-            ),
-            {"energy_tag": TAG_ACTIVE_ENERGY, "start": start, "end": end},
+            )
+        if site_ids is not None:
+            statement = statement.bindparams(bindparam("site_ids", expanding=True))
+        rows = query_db.execute(
+            statement,
+            {
+                "energy_tag": TAG_ACTIVE_ENERGY,
+                "start": start,
+                "end": end,
+                "site_ids": sorted(site_ids or set()),
+            },
         ).fetchall()
         return [
             SiteEnergyShareItem(
@@ -505,9 +642,10 @@ def get_top_consuming_sites(
     from_dt: datetime | None = None,
     to_dt: datetime | None = None,
     limit: int = 10,
+    site_ids: set[int] | None = None,
 ) -> list[SiteEnergyShareItem]:
     """Top-N consuming production sites by period energy."""
-    shares = get_site_energy_shares(db, from_dt, to_dt)
+    shares = get_site_energy_shares(db, from_dt, to_dt, site_ids=site_ids)
     capped = max(1, min(int(limit), 100))
     return shares[:capped]
 
@@ -517,6 +655,7 @@ def get_site_power_comparison(
     from_dt: datetime | None = None,
     to_dt: datetime | None = None,
     limit: int = 15,
+    site_ids: set[int] | None = None,
 ) -> list[SitePowerItem]:
     """Per-site average active power (kW) over the window, ranked (dedup)."""
     with _monitoring_query_db(db) as query_db:
@@ -524,8 +663,8 @@ def get_site_power_comparison(
             return []
         start, end = _resolve_window(query_db, from_dt, to_dt)
         capped = max(1, min(int(limit), 200))
-        rows = query_db.execute(
-            text(
+        site_clause = "and s.id in :site_ids" if site_ids is not None else ""
+        statement = text(
                 f"""
                 with per_opc as (
                     select c.site_id, t.circuit_id, t.tag_name, avg(a.avg_value) as avg_kw
@@ -542,12 +681,23 @@ def get_site_power_comparison(
                 from public.sites s
                 left join per_opc p on p.site_id = s.id
                 where {_SITE_EXCLUDE_CLAUSE}
+                  {site_clause}
                 group by s.id, s.site_name
                 order by avg_power_kw desc
                 limit :limit
                 """
-            ),
-            {"power_tag": TAG_ACTIVE_POWER, "start": start, "end": end, "limit": capped},
+            )
+        if site_ids is not None:
+            statement = statement.bindparams(bindparam("site_ids", expanding=True))
+        rows = query_db.execute(
+            statement,
+            {
+                "power_tag": TAG_ACTIVE_POWER,
+                "start": start,
+                "end": end,
+                "limit": capped,
+                "site_ids": sorted(site_ids or set()),
+            },
         ).fetchall()
         return [
             SitePowerItem(site_id=r.site_id, site_name=r.site_name, value_kw=float(r.avg_power_kw or 0.0))
@@ -555,31 +705,46 @@ def get_site_power_comparison(
         ]
 
 
-def get_data_freshness_by_site(db: Session) -> list[DataFreshnessItem]:
-    """Last reading age per site (telemetry health). Bounded 2-day prefilter."""
+def get_data_freshness_by_site(
+    db: Session, site_ids: set[int] | None = None
+) -> list[DataFreshnessItem]:
+    """Last reading age per site from the compact hourly aggregate.
+
+    ``readings_1hour`` keeps the original reading timestamp in ``last_ts`` and
+    is dramatically smaller than the raw telemetry table.  Freshness is a
+    dashboard guardrail, so scanning millions of raw readings on every refresh
+    is unnecessary and makes the whole management view wait.
+    """
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
             return []
-        rows = query_db.execute(
-            text(
-                """
-                with now_ref as (select max(ts) as now_ts from public.readings),
+        site_clause = "where s.id in :site_ids" if site_ids is not None else ""
+        statement = text(
+                f"""
+                with now_ref as (
+                    select max(last_ts) as now_ts from public.readings_1hour
+                ),
                 last_seen as (
-                    select c.site_id, max(r.ts) as last_ts
-                    from public.readings r
+                    select c.site_id, max(r.last_ts) as last_ts
+                    from public.readings_1hour r
                     join public.opc_tags t on t.id = r.opc_id
                     join public.circuits c on c.id = t.circuit_id
                     cross join now_ref n
-                    where r.ts > n.now_ts - interval '2 days'
+                    where r.last_ts > n.now_ts - interval '2 days'
                     group by c.site_id
                 )
                 select s.id as site_id, s.site_name, ls.last_ts,
                        extract(epoch from ((select now_ts from now_ref) - ls.last_ts)) as age_seconds
                 from public.sites s
                 left join last_seen ls on ls.site_id = s.id
+                {site_clause}
                 order by age_seconds desc nulls first
                 """
             )
+        if site_ids is not None:
+            statement = statement.bindparams(bindparam("site_ids", expanding=True))
+        rows = query_db.execute(
+            statement, {"site_ids": sorted(site_ids or set())}
         ).fetchall()
         items: list[DataFreshnessItem] = []
         for r in rows:
@@ -632,39 +797,16 @@ def get_site_latest_active_power(db: Session, site_id: int) -> float:
 
 
 def get_site_today_energy(db: Session, site_id: int) -> float:
-    """Today's energy (kWh) for one site via cumulative ``MAX-MIN`` (dedup)."""
+    """Today's energy (kWh), anchored to the latest telemetry timestamp."""
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
             return 0.0
-        value = query_db.execute(
-            text(
-                """
-                with bounds as (
-                    select date_trunc('day', max(ts)) as day_start, max(ts) as now_ts
-                    from public.readings
-                ),
-                per_opc as (
-                    select t.circuit_id, t.tag_name,
-                           max(r.value) - min(r.value) as energy_kwh
-                    from public.opc_tags t
-                    join public.circuits c on c.id = t.circuit_id
-                    join public.readings r on r.opc_id = t.id
-                    cross join bounds b
-                    where lower(t.tag_name) = :energy_tag
-                      and c.site_id = :site_id
-                      and r.ts between b.day_start and b.now_ts
-                    group by t.id, t.circuit_id, t.tag_name
-                ),
-                dedup as (
-                    select distinct on (circuit_id, tag_name) energy_kwh
-                    from per_opc order by circuit_id, tag_name, energy_kwh desc
-                )
-                select coalesce(sum(energy_kwh), 0) as total from dedup
-                """
-            ),
-            {"site_id": site_id, "energy_tag": TAG_ACTIVE_ENERGY},
-        ).scalar()
-        return float(value or 0.0)
+        latest = _max_ts(query_db)
+    if latest is None:
+        return 0.0
+    latest_tehran = latest.replace(tzinfo=TEHRAN_TIMEZONE) if latest.tzinfo is None else latest.astimezone(TEHRAN_TIMEZONE)
+    day_start = latest_tehran.replace(hour=0, minute=0, second=0, microsecond=0)
+    return get_site_period_energy(db, site_id, day_start, latest_tehran)
 
 
 def get_site_period_energy(
@@ -702,20 +844,26 @@ def get_site_period_energy(
         return float(value or 0.0)
 
 
-def get_site_peak_demand(
+def get_site_peak_demand_with_time(
     db: Session, site_id: int, from_dt: datetime | None = None, to_dt: datetime | None = None
-) -> float:
-    """Peak site demand (kW) over the window from the 1-hour aggregate."""
+) -> tuple[float, datetime | None]:
+    """Peak site demand and occurrence time over the selected window.
+
+    Completed minutes come from the one-minute aggregate. Raw samples newer
+    than its latest bucket are grouped per meter and minute so a manual or
+    automatic refresh can include the current minute immediately.
+    """
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
-            return 0.0
+            return 0.0, None
         start, end = _resolve_window(query_db, from_dt, to_dt)
-        value = query_db.execute(
+        aggregate_row = query_db.execute(
             text(
                 """
-                with per_bucket as (
-                    select a.bucket, sum(a.avg_value) as bucket_kw
-                    from public.readings_1hour_view a
+                with aggregate_buckets as (
+                    select a.bucket,
+                           sum(a.sum_value / nullif(a.sample_count, 0)) as demand_kw
+                    from public.readings_1min a
                     join public.opc_tags t on t.id = a.opc_id
                     join public.circuits c on c.id = t.circuit_id
                     where lower(t.tag_name) = :power_tag
@@ -724,16 +872,81 @@ def get_site_peak_demand(
                       and (:end is null or a.bucket <= :end)
                     group by a.bucket
                 )
-                select coalesce(max(bucket_kw), 0) as peak from per_bucket
+                select demand_kw as peak_kw,
+                       bucket as peak_at,
+                       max(bucket) over () as latest_bucket
+                from aggregate_buckets
+                order by demand_kw desc, bucket asc
+                limit 1
                 """
             ),
             {"site_id": site_id, "power_tag": TAG_ACTIVE_POWER, "start": start, "end": end},
-        ).scalar()
-        return float(value or 0.0)
+        ).fetchone()
+
+        aggregate_peak = (
+            (float(aggregate_row.peak_kw), aggregate_row.peak_at)
+            if aggregate_row is not None and aggregate_row.peak_kw is not None
+            else (0.0, None)
+        )
+        latest_bucket = aggregate_row.latest_bucket if aggregate_row is not None else None
+        raw_start = start
+        if latest_bucket is not None:
+            after_aggregate = latest_bucket + timedelta(minutes=1)
+            raw_start = max(start, after_aggregate) if start is not None else after_aggregate
+        if end is not None and raw_start is not None and raw_start > end:
+            return aggregate_peak
+
+        raw_row = query_db.execute(
+            text(
+                """
+                with raw_per_meter as (
+                    select date_trunc('minute', r.ts) as bucket,
+                           r.opc_id,
+                           avg(r.value) as meter_kw
+                    from public.readings r
+                    join public.opc_tags t on t.id = r.opc_id
+                    join public.circuits c on c.id = t.circuit_id
+                    where lower(t.tag_name) = :power_tag
+                      and c.site_id = :site_id
+                      and (:start is null or r.ts >= :start)
+                      and (:end is null or r.ts <= :end)
+                    group by date_trunc('minute', r.ts), r.opc_id
+                ), raw_buckets as (
+                    select bucket, sum(meter_kw) as demand_kw
+                    from raw_per_meter
+                    group by bucket
+                )
+                select demand_kw as peak_kw, bucket as peak_at
+                from raw_buckets
+                order by demand_kw desc, bucket asc
+                limit 1
+                """
+            ),
+            {"site_id": site_id, "power_tag": TAG_ACTIVE_POWER, "start": raw_start, "end": end},
+        ).fetchone()
+        raw_peak = (
+            (float(raw_row.peak_kw), raw_row.peak_at)
+            if raw_row is not None and raw_row.peak_kw is not None
+            else (0.0, None)
+        )
+        return raw_peak if raw_peak[0] > aggregate_peak[0] else aggregate_peak
+
+
+def get_site_peak_demand(
+    db: Session, site_id: int, from_dt: datetime | None = None, to_dt: datetime | None = None
+) -> float:
+    """Backward-compatible value-only site peak-demand helper."""
+    peak_kw, _ = get_site_peak_demand_with_time(db, site_id, from_dt, to_dt)
+    return peak_kw
 
 
 def get_site_dashboard_summary(
-    db: Session, site_id: int, from_dt: datetime | None = None, to_dt: datetime | None = None
+    db: Session,
+    site_id: int,
+    from_dt: datetime | None = None,
+    to_dt: datetime | None = None,
+    *,
+    include_period_energy: bool = True,
 ) -> SiteDashboardSummary:
     """Headline KPIs for one production-site dashboard (safe when unavailable)."""
     with _monitoring_query_db(db) as query_db:
@@ -741,13 +954,19 @@ def get_site_dashboard_summary(
             return SiteDashboardSummary(data_available=False, site_id=site_id)
         as_of = _max_ts(query_db)
 
+    peak_kw, peak_at = get_site_peak_demand_with_time(db, site_id, from_dt, to_dt)
     return SiteDashboardSummary(
         data_available=True,
         site_id=site_id,
         active_power_kw=get_site_latest_active_power(db, site_id),
         daily_energy_kwh=get_site_today_energy(db, site_id),
-        period_energy_kwh=get_site_period_energy(db, site_id, from_dt, to_dt),
-        peak_demand_kw=get_site_peak_demand(db, site_id, from_dt, to_dt),
+        period_energy_kwh=(
+            get_site_period_energy(db, site_id, from_dt, to_dt)
+            if include_period_energy
+            else 0.0
+        ),
+        peak_demand_kw=peak_kw,
+        peak_demand_at=peak_at,
         as_of=as_of,
     )
 
@@ -827,15 +1046,16 @@ def get_site_current_imbalance(db: Session, site_id: int) -> PhaseImbalanceResul
     )
 
 
-def get_site_voltage_imbalance(db: Session, site_id: int) -> PhaseImbalanceResult:
-    """Voltage imbalance (%) from latest phase voltages, if tags exist."""
+def get_site_phase_voltage_latest(db: Session, site_id: int) -> PhaseVoltageResult:
+    """Latest L1/L2/L3 phase voltage (V) for one site."""
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
-            return PhaseImbalanceResult(available=False)
+            return PhaseVoltageResult(available=False)
         rows = query_db.execute(
             text(
                 """
-                select distinct on (lower(t.tag_name)) r.value as value
+                select distinct on (lower(t.tag_name))
+                       lower(t.tag_name) as phase, r.value as value, r.ts as ts
                 from public.opc_tags t
                 join public.circuits c on c.id = t.circuit_id
                 join lateral (
@@ -849,16 +1069,34 @@ def get_site_voltage_imbalance(db: Session, site_id: int) -> PhaseImbalanceResul
             ).bindparams(bindparam("phase_tags", expanding=True)),
             {"site_id": site_id, "phase_tags": list(PHASE_VOLTAGE_TAGS)},
         ).fetchall()
-        values = [float(r.value) for r in rows if r.value is not None]
-        if not values:
-            return PhaseImbalanceResult(available=False)
-        return PhaseImbalanceResult(
-            available=True,
-            minimum=min(values),
-            maximum=max(values),
-            average=sum(values) / len(values),
-            imbalance_pct=_imbalance_pct(values),
-        )
+        items = [
+            PhaseVoltageItem(
+                phase=r.phase.replace("voltage_phase_", ""),
+                value_v=float(r.value),
+                timestamp=r.ts,
+            )
+            for r in rows
+            if r.value is not None
+        ]
+        if not items:
+            return PhaseVoltageResult(available=False)
+        imbalance = _imbalance_pct([item.value_v for item in items])
+        return PhaseVoltageResult(available=True, items=items, imbalance_pct=imbalance)
+
+
+def get_site_voltage_imbalance(db: Session, site_id: int) -> PhaseImbalanceResult:
+    """Voltage imbalance (%) from latest phase voltages, if tags exist."""
+    result = get_site_phase_voltage_latest(db, site_id)
+    if not result.available or not result.items:
+        return PhaseImbalanceResult(available=False)
+    values = [item.value_v for item in result.items]
+    return PhaseImbalanceResult(
+        available=True,
+        minimum=min(values),
+        maximum=max(values),
+        average=sum(values) / len(values),
+        imbalance_pct=result.imbalance_pct,
+    )
 
 
 def get_site_load_factor(
@@ -871,7 +1109,10 @@ def get_site_load_factor(
     """Per-bucket load factor (avg/peak) and min-to-max ("MtM") replacement.
 
     Works for a single site (``site_id``) or the whole factory (``site_id`` is
-    ``None``). Computed from raw ``readings`` over a bounded window.
+    ``None``).  Factory stability is calculated from ``Total_KW_63``—the
+    authoritative factory meter—rather than mixing nested site, feeder, and
+    substation tags. Uses the hourly aggregate to avoid sample-rate weighting
+    differences from raw readings.
     """
     with _monitoring_query_db(db) as query_db:
         if not _has_real_monitoring_schema(query_db):
@@ -882,17 +1123,23 @@ def get_site_load_factor(
             text(
                 """
                 select
-                    time_bucket(cast(:interval as interval), r.ts) as bucket,
-                    avg(r.value) as avg_power_kw,
-                    min(r.value) as min_power_kw,
-                    max(r.value) as max_power_kw
-                from public.readings r
-                join public.opc_tags t on t.id = r.opc_id
+                    time_bucket(cast(:interval as interval), a.bucket) as bucket,
+                    greatest(0, avg(a.avg_value)) as avg_power_kw,
+                    min(a.min_value) as min_power_kw,
+                    max(a.max_value) as max_power_kw
+                from public.readings_1hour_view a
+                join public.opc_tags t on t.id = a.opc_id
                 join public.circuits c on c.id = t.circuit_id
-                where lower(t.tag_name) = :power_tag
-                  and (:start is null or r.ts >= :start)
-                  and (:end is null or r.ts <= :end)
-                  and (:site_id is null or c.site_id = :site_id)
+                where (:start is null or a.bucket >= :start)
+                  and (:end is null or a.bucket <= :end)
+                  and (
+                    (:site_id is null and c.circuit_code = :factory_total_code)
+                    or (
+                      :site_id is not null
+                      and c.site_id = :site_id
+                      and lower(t.tag_name) = :power_tag
+                    )
+                  )
                 group by 1
                 order by 1
                 """
@@ -903,6 +1150,7 @@ def get_site_load_factor(
                 "start": start,
                 "end": end,
                 "site_id": site_id,
+                "factory_total_code": CIRCUIT_TOTAL_POWER_CODE,
             },
         ).fetchall()
         points: list[StabilityPoint] = []

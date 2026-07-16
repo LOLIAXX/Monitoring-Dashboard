@@ -8,10 +8,11 @@ interface Props {
   userName: string
   userEmail: string
   hasAdminAccess: boolean
+  roleLabel?: string
   onLogout: () => void
 }
 
-export default function TopBarUserProfile({ userName, userEmail, hasAdminAccess, onLogout }: Props) {
+export default function TopBarUserProfile({ userName, userEmail, hasAdminAccess, roleLabel, onLogout }: Props) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -54,7 +55,7 @@ export default function TopBarUserProfile({ userName, userEmail, hasAdminAccess,
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
           <span style={{ fontSize: 12.5, fontWeight: 600, color: '#0F172A' }}>{displayName || '...'}</span>
           <span style={{ fontSize: 10, color: '#64748B', lineHeight: 1 }}>
-            {hasAdminAccess ? 'Administrator' : 'Operator'}
+            {hasAdminAccess ? 'Administrator' : roleLabel || 'Operator'}
           </span>
         </div>
         <div style={{

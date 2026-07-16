@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.factory import FactoryRead
+from app.schemas.monitoring_access import MonitoringSiteAccessRead
 
 
 class UserBase(BaseModel):
@@ -31,6 +32,8 @@ class UserMeRead(UserRead):
     roles: list[str] = []
     permissions: list[str] = []
     factories: list[FactoryRead] = []
+    monitoring_sites: list[MonitoringSiteAccessRead] = []
+    site_scoped: bool = False
 
 
 class UserUpdate(BaseModel):
@@ -39,3 +42,7 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     is_superuser: bool | None = None
     password: str | None = None
+
+
+class UserRoleAssign(BaseModel):
+    role_id: int

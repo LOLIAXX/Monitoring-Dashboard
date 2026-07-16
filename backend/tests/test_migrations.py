@@ -13,6 +13,7 @@ EXPECTED_TABLES = {
     "companies", "sites", "devices",
     "user_company_access", "user_site_access", "user_device_access",
     "energy_measurements",
+    "user_monitoring_site_access",
 }
 
 

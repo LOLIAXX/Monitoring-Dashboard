@@ -9,6 +9,22 @@ export interface UserInfo {
   full_name?: string | null
   is_superuser: boolean
   permissions: string[]
+  roles?: string[]
+  factories?: Array<{
+    id: number
+    code: string
+    name: string
+    is_active: boolean
+  }>
+  monitoring_sites?: Array<{
+    user_id: number
+    monitoring_site_id: number
+    site_name: string
+    access_level: string
+    is_default: boolean
+    granted_at: string
+  }>
+  site_scoped?: boolean
 }
 
 export function useAuthGuard(requireAdmin: boolean = false) {

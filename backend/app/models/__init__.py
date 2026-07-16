@@ -6,6 +6,7 @@ from app.models.company import Company, Site, Device
 from app.models.access import UserCompanyAccess, UserSiteAccess, UserDeviceAccess
 from app.models.measurement import EnergyMeasurement
 from app.models.factory import Factory, UserFactoryAccess
+from app.models.monitoring_access import UserMonitoringSiteAccess
 
 __all__ = [
     "Base",
@@ -14,4 +15,5 @@ __all__ = [
     "UserCompanyAccess", "UserSiteAccess", "UserDeviceAccess",
     "EnergyMeasurement",
     "Factory", "UserFactoryAccess",
+    "UserMonitoringSiteAccess",
 ]

@@ -19,6 +19,11 @@ function getBackendUrl(): string {
 const backendUrl = getBackendUrl()
 
 const nextConfig: NextConfig = {
+  // The FastAPI admin collection endpoints are defined with trailing slashes
+  // (for example, /users/). Preserve those paths through the same-origin
+  // rewrite so Next does not redirect to /users and make FastAPI redirect the
+  // browser outside /api/backend, which would discard the Authorization header.
+  skipTrailingSlashRedirect: true,
   async rewrites() {
     return [{
       source: '/api/backend/:path*',

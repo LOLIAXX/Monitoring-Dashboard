@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'em_token'
+export const POST_LOGIN_LOADER_KEY = 'em_post_login_loader'
 
 export function setToken(token: string): void {
   if (typeof window === 'undefined') return

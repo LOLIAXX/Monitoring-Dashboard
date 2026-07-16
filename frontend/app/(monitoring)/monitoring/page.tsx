@@ -1,99 +1,83 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { C } from '@/components/monitoring/monitoringColors'
+import { useCallback, useEffect, useState } from 'react'
+
+import DashboardLoginLoader from '@/components/monitoring/DashboardLoginLoader'
+import FactoryOverviewDashboard from '@/components/monitoring/dashboard-builder/FactoryOverviewDashboard'
+import FactoryPerformanceSection from '@/components/monitoring/dashboard-builder/FactoryPerformanceSection'
 import MonitoringDashboardStyles from '@/components/monitoring/dashboard-builder/MonitoringDashboardStyles'
 import StickyDashboardTopBar from '@/components/monitoring/dashboard-builder/StickyDashboardTopBar'
-import ExecutiveKpiCard from '@/components/monitoring/dashboard-builder/ExecutiveKpiCard'
-import ExecutiveProductionLineCard from '@/components/monitoring/dashboard-builder/ExecutiveProductionLineCard'
-import { mockFactoryOverviewExecutiveData } from '@/lib/monitoringMockDashboardData'
-import { fetchGrafanaDashboardTest, type GrafanaDashboardTestResponse } from '@/lib/monitoringApi'
-import { getToken } from '@/lib/auth'
-import { IconKPI, IconEnergy, IconOverview } from '@/components/monitoring/monitoringIcons'
-import StitchMetricCard from '@/components/stitch/StitchMetricCard'
-import FactoryOverviewDashboard from '@/components/monitoring/dashboard-builder/FactoryOverviewDashboard'
-import GrafanaOperationsSection from '@/components/monitoring/dashboard-builder/GrafanaOperationsSection'
+import { POST_LOGIN_LOADER_KEY } from '@/lib/auth'
+import { useMonitoringScope } from '@/components/monitoring/MonitoringScopeContext'
+import SiteOperationsSection from '@/components/monitoring/overview/SiteOperationsSection'
+
+type LoginLoaderPhase = 'hidden' | 'visible' | 'leaving'
 
 export default function MonitoringOverviewPage() {
-  const data = mockFactoryOverviewExecutiveData
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(() => new Date(data.lastUpdated))
-  const [grafanaData, setGrafanaData] = useState<GrafanaDashboardTestResponse | null>(null)
+  const scope = useMonitoringScope()
+  const [lastRefreshed, setLastRefreshed] = useState<Date>(() => new Date())
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [loginLoaderPhase, setLoginLoaderPhase] = useState<LoginLoaderPhase>('hidden')
+  const [loaderMinimumElapsed, setLoaderMinimumElapsed] = useState(false)
+  const [initialTelemetryReady, setInitialTelemetryReady] = useState(false)
 
   useEffect(() => {
-    const token = getToken()
-    if (token) {
-      fetchGrafanaDashboardTest(token, 'factory-overview')
-        .then(res => setGrafanaData(res))
-        .catch(err => console.error("Failed to load Grafana dashboard", err))
+    if (sessionStorage.getItem(POST_LOGIN_LOADER_KEY) !== '1') return
+    sessionStorage.removeItem(POST_LOGIN_LOADER_KEY)
+    setLoginLoaderPhase('visible')
+
+    const minimumTimer = window.setTimeout(() => setLoaderMinimumElapsed(true), 3_000)
+    const safetyTimer = window.setTimeout(() => setInitialTelemetryReady(true), 10_000)
+    return () => {
+      window.clearTimeout(minimumTimer)
+      window.clearTimeout(safetyTimer)
     }
+  }, [])
+
+  useEffect(() => {
+    if (loginLoaderPhase !== 'visible' || !loaderMinimumElapsed || !initialTelemetryReady) return
+    setLoginLoaderPhase('leaving')
+    const timer = window.setTimeout(() => setLoginLoaderPhase('hidden'), 240)
+    return () => window.clearTimeout(timer)
+  }, [initialTelemetryReady, loaderMinimumElapsed, loginLoaderPhase])
+
+  const handleReload = useCallback(() => {
+    setRefreshKey((value) => value + 1)
+  }, [])
+
+  const handleRefreshed = useCallback((timestamp: Date) => {
+    setLastRefreshed(timestamp)
+    setInitialTelemetryReady(true)
   }, [])
 
   return (
     <>
+      {loginLoaderPhase !== 'hidden' && <DashboardLoginLoader leaving={loginLoaderPhase === 'leaving'} />}
       <MonitoringDashboardStyles />
       <div className="exec-dashboard" style={{ background: '#f2f2f4' }}>
-
         <div className="exec-dashboard-body">
           <StickyDashboardTopBar
             lastRefreshed={lastRefreshed}
-            onReload={() => setLastRefreshed(new Date())}
+            onReload={handleReload}
+            refreshing={refreshing}
+            title={scope.siteName ? `${scope.siteName} Overview` : 'Factory Overview'}
+            factoryName={scope.siteName ? `${scope.factoryName} / ${scope.siteName}` : scope.factoryName}
           />
-          <div className="exec-main-grid">
-            <div className="exec-kpi-row" role="list" aria-label="Key performance indicators">
-              <StitchMetricCard
-                label="Active Power"
-                value={data.activePowerMw.toFixed(1)}
-                unit="MW"
-                sub="Real-time Demand"
-                accentColor={C.emerald}
-                variant="solid"
-                trend={{ value: '2.4%', direction: 'up' }}
-                inverseTrend={true}
-              />
-              <StitchMetricCard
-                label="Daily Energy"
-                value={data.dailyEnergyMwh}
-                unit="MWh"
-                sub="Today 00:00 → now"
-                accentColor={C.blue}
-                variant="solid"
-                trend={{ value: '5.1%', direction: 'up' }}
-                inverseTrend={true}
-              />
-              <StitchMetricCard
-                label="Monthly Energy"
-                value={data.monthlyEnergyGwh}
-                unit="GWh"
-                sub="1st of month → now"
-                accentColor={C.violet}
-                variant="glass"
-                trend={{ value: '1.2%', direction: 'down' }}
-                inverseTrend={true}
-              />
-              <StitchMetricCard
-                label="Last Month Energy Cost"
-                value="2.4"
-                unit="M Tomans"
-                sub="Estimated cost based on consumption"
-                accentColor={C.amber}
-                variant="glass"
-                trend={{ value: '1.5%', direction: 'down' }}
-                inverseTrend={true}
-              />
-          </div>
+          <FactoryPerformanceSection
+            refreshKey={refreshKey}
+            onRefreshed={handleRefreshed}
+            onRefreshStateChange={setRefreshing}
+          />
         </div>
-      </div>
 
-      {/* Full-bleed Interactive Map */}
-      <div style={{ margin: '0 -24px' }}>
-        <FactoryOverviewDashboard />
-      </div>
-
-        <div className="exec-dashboard-body">
-          <div className="exec-main-grid">
-            <GrafanaOperationsSection dashboard={grafanaData?.dashboard} loading={!grafanaData} />
+        {scope.siteScoped && scope.siteId && scope.siteName ? (
+          <SiteOperationsSection siteId={scope.siteId} siteName={scope.siteName} refreshKey={refreshKey} />
+        ) : (
+          <div style={{ margin: '0 -24px' }}>
+            <FactoryOverviewDashboard />
           </div>
-        </div>
+        )}
       </div>
     </>
   )

@@ -1,3 +1,4 @@
+from time import monotonic
 from typing import Any
 
 import httpx
@@ -6,6 +7,90 @@ from app.core.config import settings
 
 DEFAULT_GRAFANA_TEST_DASHBOARD_UID = "webapp-api-test-mock"
 GRAFANA_TIMEOUT_SECONDS = 5.0
+GRAFANA_DIRECTORY_TTL_SECONDS = 60.0
+
+_directory_cache: tuple[float, dict[str, Any]] | None = None
+
+
+def get_grafana_dashboard_directory(*, force_refresh: bool = False) -> dict[str, Any]:
+    """Return a short-lived, sanitized directory of viewable dashboards."""
+    global _directory_cache
+
+    grafana_url = (settings.GRAFANA_URL or "").rstrip("/")
+    grafana_token = settings.GRAFANA_TOKEN
+    if not grafana_url or not grafana_token:
+        return {
+            "configured": False,
+            "reachable": False,
+            "items": [],
+            "message": "Grafana URL or token is not configured",
+        }
+
+    now = monotonic()
+    if not force_refresh and _directory_cache is not None:
+        cached_at, cached_result = _directory_cache
+        if now - cached_at < GRAFANA_DIRECTORY_TTL_SECONDS:
+            return cached_result
+
+    try:
+        with httpx.Client(timeout=GRAFANA_TIMEOUT_SECONDS) as client:
+            response = client.get(
+                f"{grafana_url}/api/search",
+                params={"type": "dash-db", "limit": 1000},
+                headers={"Authorization": f"Bearer {grafana_token}"},
+            )
+    except httpx.RequestError:
+        return {
+            "configured": True,
+            "reachable": False,
+            "items": [],
+            "message": "Grafana dashboard directory could not be reached",
+        }
+
+    if response.status_code in {401, 403}:
+        return {
+            "configured": True,
+            "reachable": True,
+            "items": [],
+            "message": "Grafana API returned unauthorized or forbidden",
+        }
+
+    try:
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPStatusError, ValueError):
+        return {
+            "configured": True,
+            "reachable": True,
+            "items": [],
+            "message": f"Grafana API returned HTTP {response.status_code}",
+        }
+
+    items = []
+    if isinstance(payload, list):
+        for entry in payload:
+            if not isinstance(entry, dict):
+                continue
+            uid = _string_or_none(entry.get("uid"))
+            title = _string_or_none(entry.get("title"))
+            if not uid or not title:
+                continue
+            tags = entry.get("tags") if isinstance(entry.get("tags"), list) else []
+            items.append({
+                "uid": uid,
+                "title": title,
+                "url": _string_or_none(entry.get("url")),
+                "tags": [tag for tag in tags if isinstance(tag, str)],
+            })
+
+    result = {
+        "configured": True,
+        "reachable": True,
+        "items": sorted(items, key=lambda item: item["title"].casefold()),
+        "message": f"Loaded {len(items)} Grafana dashboards",
+    }
+    _directory_cache = (now, result)
+    return result
 
 
 def get_grafana_dashboard_metadata(uid: str) -> dict[str, Any]:

@@ -33,6 +33,17 @@ class MonitoringTargetListResponse(BaseModel):
     items: list[MonitoringTargetRead]
 
 
+class MonitoringMetricType(BaseModel):
+    parameter: str
+    label: str
+    unit: str | None = None
+    tag_count: int
+
+
+class MonitoringMetricTypeListResponse(BaseModel):
+    items: list[MonitoringMetricType]
+
+
 class MonitoringLatestItem(BaseModel):
     target_id: int
     target_name: str
@@ -60,6 +71,7 @@ class MonitoringTrendResponse(BaseModel):
     target_id: int | None = None
     parameter: str | None = None
     resolution: str
+    aggregation: str = "average"
     points: list[MonitoringTrendPoint]
 
 
@@ -99,6 +111,32 @@ class MonitoringKpiResponse(BaseModel):
     items: list[MonitoringKpiItem]
 
 
+class BaselineTrendPoint(BaseModel):
+    timestamp: datetime
+    actual_kw: float
+
+
+class BaselineAllocationItem(BaseModel):
+    site_id: int
+    site_name: str
+    share: float
+
+
+class BaselineAnalysisResponse(BaseModel):
+    data_available: bool
+    scope: str
+    scope_label: str
+    factory_baseline_kw: float | None = None
+    allocated_baseline_kw: float
+    allocation_method: str = "coincident_peak_contribution"
+    allocation_coverage_pct: float = 0.0
+    current_kw: float | None = None
+    average_kw: float | None = None
+    peak_kw: float | None = None
+    points: list[BaselineTrendPoint] = Field(default_factory=list)
+    allocations: list[BaselineAllocationItem] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # Phase A — real dashboard query result models
 #
@@ -123,10 +161,12 @@ class FactoryOverviewSummary(BaseModel):
     # 'total_kw_63' (circuit 340) | 'jk_sum' | 'site_sum' | None
     factory_power_source: str | None = None
     total_energy_kwh: float = 0.0
+    month_to_date_energy_kwh: float = 0.0
     daily_energy_kwh: float = 0.0
     # 'total_daily_mwh' (circuit 341) | 'site_sum' | None
     daily_energy_source: str | None = None
     peak_demand_kw: float = 0.0
+    peak_demand_at: datetime | None = None
     as_of: datetime | None = None
 
 
@@ -160,6 +200,7 @@ class SiteDashboardSummary(BaseModel):
     daily_energy_kwh: float = 0.0
     period_energy_kwh: float = 0.0
     peak_demand_kw: float = 0.0
+    peak_demand_at: datetime | None = None
     as_of: datetime | None = None
 
 
@@ -172,6 +213,18 @@ class PhaseCurrentItem(BaseModel):
 class PhaseCurrentResult(BaseModel):
     available: bool
     items: list[PhaseCurrentItem] = []
+    imbalance_pct: float | None = None
+
+
+class PhaseVoltageItem(BaseModel):
+    phase: str  # 'l1' | 'l2' | 'l3'
+    value_v: float
+    timestamp: datetime
+
+
+class PhaseVoltageResult(BaseModel):
+    available: bool
+    items: list[PhaseVoltageItem] = []
     imbalance_pct: float | None = None
 
 
@@ -203,6 +256,12 @@ class DashboardTrendResponse(BaseModel):
     data_available: bool
     resolution: str
     points: list[DashboardTrendPoint]
+
+
+class StabilityResponse(BaseModel):
+    data_available: bool
+    resolution: str
+    points: list[StabilityPoint]
 
 
 class SiteEnergyShareListResponse(BaseModel):
@@ -251,4 +310,30 @@ class GrafanaDashboardTestResponse(BaseModel):
     configured: bool
     reachable: bool
     dashboard: GrafanaDashboardSummary | None = None
+    message: str
+
+
+class GrafanaDashboardDirectoryItem(BaseModel):
+    uid: str
+    title: str
+    url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
+class GrafanaDashboardDirectoryResponse(BaseModel):
+    configured: bool
+    reachable: bool
+    items: list[GrafanaDashboardDirectoryItem] = Field(default_factory=list)
+    message: str
+
+
+class GrafanaDashboardResolutionResponse(BaseModel):
+    scope_name: str
+    scope_type: str
+    status: str
+    expected_title: str
+    dashboard: GrafanaDashboardDirectoryItem | None = None
+    candidates: list[GrafanaDashboardDirectoryItem] = Field(default_factory=list)
+    configured: bool
+    reachable: bool
     message: str

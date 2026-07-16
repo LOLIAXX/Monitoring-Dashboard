@@ -1,0 +1,1352 @@
+{
+  "kind": "Dashboard",
+  "apiVersion": "dashboard.grafana.app/v0alpha1",
+  "metadata": {
+    "name": "adddncv",
+    "namespace": "default",
+    "uid": "0813d880-a55b-40a4-9489-b06f18723b62",
+    "generation": 9,
+    "creationTimestamp": "2026-05-19T15:41:56Z",
+    "labels": {
+      "grafana.app/deprecatedInternalID": "3120797949571072"
+    },
+    "annotations": {
+      "grafana.app/createdBy": "user:dfl8k4oks8z5sb",
+      "grafana.app/message": "Switch datasource to kalleh_amol_db",
+      "grafana.app/updatedBy": "user:dfl8k4oks8z5sb",
+      "grafana.app/updatedTimestamp": "2026-07-12T14:07:36Z"
+    }
+  },
+  "spec": {
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 0,
+    "liveNow": false,
+    "panels": [
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "amp",
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#5794F2"
+            },
+            "decimals": 1,
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisPlacement": "auto",
+              "drawStyle": "line",
+              "fillOpacity": 35,
+              "gradientMode": "opacity",
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "showPoints": "always",
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "value"
+              },
+              "properties": [
+                {
+                  "id": "color",
+                  "value": {
+                    "mode": "fixed",
+                    "fixedColor": "#D4A000"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 4
+        },
+        "id": 3,
+        "options": {
+          "displayMode": "lcd",
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "maxVizHeight": 300,
+          "minVizHeight": 24,
+          "minVizWidth": 8,
+          "namePlacement": "left",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "values": false,
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": ""
+          },
+          "showUnfilled": true,
+          "sizing": "auto",
+          "valueMode": "text"
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  now() as \"time\",\r\n  sum(x.value) as value\r\nfrom (\r\n  select distinct on (r.opc_id)\r\n    r.opc_id,\r\n    r.value,\r\n    r.ts\r\n  from readings r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Current_L1'\r\n  order by r.opc_id, r.ts desc\r\n  )x;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Phase Current L1",
+        "type": "bargauge",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatt",
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#FF9830"
+            },
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 6,
+          "x": 12,
+          "y": 0
+        },
+        "id": 1,
+        "options": {
+          "barShape": "rounded",
+          "barWidthFactor": 0.5,
+          "effects": {
+            "barGlow": false,
+            "centerGlow": false,
+            "gradient": true
+          },
+          "endpointMarker": "none",
+          "minVizHeight": 75,
+          "minVizWidth": 75,
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "segmentCount": 1,
+          "segmentSpacing": 0.3,
+          "shape": "gauge",
+          "showThresholdLabels": false,
+          "showThresholdMarkers": false,
+          "sizing": "auto",
+          "sparkline": false,
+          "textMode": "auto"
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  now() as \"time\",\r\n  sum(x.value) as value\r\nfrom (\r\n  select distinct on (r.opc_id)\r\n    r.opc_id,\r\n    r.value,\r\n    r.ts\r\n  from readings r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Power_III'\r\n  order by r.opc_id, r.ts desc\r\n  )x;\r\n",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Active Power",
+        "type": "gauge",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#73BF69"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatth",
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 6,
+          "x": 18,
+          "y": 0
+        },
+        "id": 2,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  bucket as \"time\",\r\n  sum(daily_energy) as total_daily_energy\r\nfrom (\r\n  SELECT \r\n    date_trunc('day', r.bucket) as bucket,\r\n    r.opc_id,\r\n    (r.max_value - r.min_value) as daily_energy\r\n  from readings_1hour r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Energy'\r\n    and $__timeFilter(r.bucket) \r\n  group by date_trunc('day', r.bucket), r.opc_id, r.max_value, r.min_value\r\n) x\r\ngroup by bucket\r\norder by bucket;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Daily Energy Consumption",
+        "type": "stat",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "amp",
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#5794F2"
+            },
+            "decimals": 1,
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisPlacement": "auto",
+              "drawStyle": "line",
+              "fillOpacity": 35,
+              "gradientMode": "opacity",
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "showPoints": "always",
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "value"
+              },
+              "properties": [
+                {
+                  "id": "color",
+                  "value": {
+                    "mode": "fixed",
+                    "fixedColor": "#C62828"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 4,
+          "w": 12,
+          "h": 4
+        },
+        "id": 4,
+        "options": {
+          "displayMode": "lcd",
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "maxVizHeight": 300,
+          "minVizHeight": 24,
+          "minVizWidth": 8,
+          "namePlacement": "left",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "values": false,
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": ""
+          },
+          "showUnfilled": true,
+          "sizing": "auto",
+          "valueMode": "text"
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  now() as \"time\",\r\n  sum(x.value) as value\r\nfrom (\r\n  select distinct on (r.opc_id)\r\n    r.opc_id,\r\n    r.value,\r\n    r.ts\r\n  from readings r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Current_L2'\r\n  order by r.opc_id, r.ts desc\r\n  )x;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Phase Current L2",
+        "type": "bargauge",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#73BF69"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatth",
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 6,
+          "x": 12,
+          "y": 5
+        },
+        "id": 9,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "with anchor as (\n  select max(bucket) as latest_bucket from readings_1hour\n), per_opc as (\n  select r.opc_id, max(r.max_value) - min(r.min_value) as energy_kwh\n  from readings_1hour r\n  join opc_tags ot on ot.id = r.opc_id\n  join circuits c on c.id = ot.circuit_id\n  join sites s on s.id = c.site_id\n  cross join anchor a\n  where s.site_code = '19'\n    and ot.tag_name = 'Active_Energy'\n    and r.bucket >= date_trunc('month', a.latest_bucket)\n    and r.bucket <= a.latest_bucket\n  group by r.opc_id\n)\nselect now() as \"time\", coalesce(sum(energy_kwh), 0) as value\nfrom per_opc;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Energy Used This Month",
+        "type": "stat",
+        "transparent": false,
+        "description": "Month-to-date energy within the Aris site boundary."
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#73BF69"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatt",
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 6,
+          "x": 18,
+          "y": 5
+        },
+        "id": 10,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "with per_bucket as (\n  select r.bucket, sum(r.sum_value / nullif(r.sample_count, 0)) as demand_kw\n  from readings_1min r\n  join opc_tags ot on ot.id = r.opc_id\n  join circuits c on c.id = ot.circuit_id\n  join sites s on s.id = c.site_id\n  where s.site_code = '19'\n    and ot.tag_name = 'Active_Power_III'\n    and $__timeFilter(r.bucket)\n  group by r.bucket\n)\nselect bucket as \"time\", demand_kw as value\nfrom per_bucket\norder by demand_kw desc, bucket asc\nlimit 1;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Peak Demand",
+        "type": "stat",
+        "transparent": false,
+        "description": "Highest coincident Aris active-power demand in the selected range."
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "amp",
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#5794F2"
+            },
+            "decimals": 1,
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisPlacement": "auto",
+              "drawStyle": "line",
+              "fillOpacity": 35,
+              "gradientMode": "opacity",
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "showPoints": "always",
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "value"
+              },
+              "properties": [
+                {
+                  "id": "color",
+                  "value": {
+                    "mode": "fixed",
+                    "fixedColor": "#1565C0"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 12,
+          "h": 4
+        },
+        "id": 5,
+        "options": {
+          "displayMode": "lcd",
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "maxVizHeight": 300,
+          "minVizHeight": 24,
+          "minVizWidth": 8,
+          "namePlacement": "left",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "values": false,
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": ""
+          },
+          "showUnfilled": true,
+          "sizing": "auto",
+          "valueMode": "text"
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  now() as \"time\",\r\n  sum(x.value) as value\r\nfrom (\r\n  select distinct on (r.opc_id)\r\n    r.opc_id,\r\n    r.value,\r\n    r.ts\r\n  from readings r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Current_L3'\r\n  order by r.opc_id, r.ts desc\r\n  )x;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Phase Current L3",
+        "type": "bargauge",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#FF9830"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "never",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatt",
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 10
+        },
+        "id": 6,
+        "options": {
+          "annotations": {
+            "clustering": -1,
+            "multiLane": false
+          },
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  bucket as \"time\",\r\n  sum(value_1) as value\r\nfrom(\r\n  select \r\n    r.bucket,\r\n    case\r\n      when '${trend_agg_type}' = 'MIN' then r.min_value\r\n      when '${trend_agg_type}' = 'MAX' then r.max_value\r\n      when '${trend_agg_type}' = 'AVG' then r.sum_value / nullif(r.sample_count, 0)\r\n    end as value_1\r\n  from readings_1min r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Power_III'\r\n    and '${trend_resolution}' = '1min'\r\n\r\n  union all\r\n\r\n    select \r\n    r.bucket,\r\n    case\r\n      when '${trend_agg_type}' = 'MIN' then r.min_value\r\n      when '${trend_agg_type}' = 'MAX' then r.max_value\r\n      when '${trend_agg_type}' = 'AVG' then r.sum_value / nullif(r.sample_count, 0)\r\n    end as value_1\r\n  from readings_1hour r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Power_III'\r\n    and '${trend_resolution}' = '1hour'\r\n\r\n  union all\r\n\r\n    select \r\n    r.bucket,\r\n    case\r\n      when '${trend_agg_type}' = 'MIN' then r.min_value\r\n      when '${trend_agg_type}' = 'MAX' then r.max_value\r\n      when '${trend_agg_type}' = 'AVG' then r.sum_value / nullif(r.sample_count, 0)\r\n    end as value_1\r\n  from readings_1day r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Power_III'\r\n    and '${trend_resolution}' = '1day'\r\n)x\r\nGROUP BY bucket\r\norder by bucket",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Active Power Trend",
+        "type": "timeseries",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "scaleDistribution": {
+                "type": "linear"
+              }
+            },
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#FF9830"
+            },
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 12,
+          "w": 12,
+          "h": 10
+        },
+        "id": 7,
+        "options": {
+          "annotations": {
+            "clustering": -1,
+            "multiLane": false
+          },
+          "calculate": false,
+          "cellGap": 2,
+          "color": {
+            "exponent": 0.5,
+            "fill": "dark-orange",
+            "mode": "scheme",
+            "reverse": false,
+            "scale": "linear",
+            "scheme": "Oranges",
+            "steps": 64
+          },
+          "exemplars": {
+            "color": "rgba(255,0,255,0.7)"
+          },
+          "filterValues": {
+            "le": 1e-09
+          },
+          "legend": {
+            "show": true
+          },
+          "rowsFrame": {
+            "layout": "auto"
+          },
+          "tooltip": {
+            "mode": "single",
+            "showColorScale": true,
+            "yHistogram": false
+          },
+          "yAxis": {
+            "axisPlacement": "left",
+            "reverse": false
+          }
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  r.bucket as \"time\",\r\n  case\r\n    when r.max_value is null or r.max_value = 0 then 0\r\n    else (r.min_value)/(r.max_value)\r\n  end\r\n  from readings_1hour r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n  and ot.tag_name = 'Active_Power_III'\r\nGROUP BY bucket, r.max_value, r.min_value\r\norder by bucket",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Active Power Min-to-Max Ratio",
+        "type": "heatmap",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#73BF69"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "never",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "kwatth",
+            "decimals": 1
+          }
+        },
+        "gridPos": {
+          "h": 12,
+          "w": 12,
+          "x": 12,
+          "y": 18
+        },
+        "id": 8,
+        "options": {
+          "annotations": {
+            "clustering": -1,
+            "multiLane": false
+          },
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "SELECT \r\n  bucket as \"time\",\r\n  sum(value_1) as value\r\nfrom(\r\n  select \r\n    r.bucket,\r\n    (r.max_value - r.min_value) as value_1\r\n  from readings_1min r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Energy'\r\n    and '${trend_resolution}' = '1min'\r\n\r\n  union all\r\n\r\n    select \r\n    r.bucket,\r\n    (r.max_value - r.min_value) as value_1\r\n  from readings_1hour r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Energy'\r\n    and '${trend_resolution}' = '1hour'\r\n\r\n  union all\r\n\r\n    select \r\n    r.bucket,\r\n    (r.max_value - r.min_value) as value_1\r\n  from readings_1day r\r\n  join opc_tags ot on ot.id = r.opc_id\r\n  join circuits c on c.id = ot.circuit_id\r\n  join sites s on s.id = c.site_id\r\n  where s.site_code in ('19')\r\n    and ot.tag_name = 'Active_Energy'\r\n    and '${trend_resolution}' = '1day'\r\n)x\r\nGROUP BY bucket\r\norder by bucket",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Energy Consumption Trend",
+        "type": "timeseries",
+        "transparent": false
+      },
+      {
+        "datasource": {
+          "type": "grafana-postgresql-datasource-1",
+          "uid": "efrw59i3h1y4ge"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "#FF9830"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "pointSize": 4,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "never",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "percent",
+            "decimals": 1,
+            "min": 0,
+            "max": 100
+          }
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 22
+        },
+        "id": 11,
+        "options": {
+          "annotations": {
+            "clustering": -1,
+            "multiLane": false
+          },
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": false
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.0.1",
+        "targets": [
+          {
+            "dataset": "Kalleh_Amol_DB",
+            "datasource": {
+              "type": "grafana-postgresql-datasource-1",
+              "uid": "efrw59i3h1y4ge"
+            },
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "select r.bucket as \"time\",\n       100.0 * sum(r.sum_value / nullif(r.sample_count, 0))\n       / nullif(sum(r.max_value), 0) as value\nfrom readings_1hour r\njoin opc_tags ot on ot.id = r.opc_id\njoin circuits c on c.id = ot.circuit_id\njoin sites s on s.id = c.site_id\nwhere s.site_code = '19'\n  and ot.tag_name = 'Active_Power_III'\n  and $__timeFilter(r.bucket)\ngroup by r.bucket\norder by r.bucket;",
+            "refId": "A",
+            "sql": {
+              "columns": [
+                {
+                  "parameters": [],
+                  "type": "function"
+                }
+              ],
+              "groupBy": [
+                {
+                  "property": {
+                    "type": "string"
+                  },
+                  "type": "groupBy"
+                }
+              ],
+              "limit": 50
+            }
+          }
+        ],
+        "title": "Aris Load Factor",
+        "type": "timeseries",
+        "transparent": false,
+        "description": "Average-to-peak utilization for Aris by hour."
+      }
+    ],
+    "preload": false,
+    "refresh": "5s",
+    "schemaVersion": 42,
+    "templating": {
+      "list": [
+        {
+          "allowCustomValue": true,
+          "current": {
+            "text": "1hour",
+            "value": "1hour"
+          },
+          "hide": 0,
+          "includeAll": false,
+          "label": "Resolution",
+          "multi": false,
+          "name": "trend_resolution",
+          "options": [],
+          "query": "1min,1hour,1day",
+          "skipUrlSync": false,
+          "type": "custom",
+          "valuesFormat": "csv"
+        },
+        {
+          "allowCustomValue": true,
+          "current": {
+            "text": "MIN",
+            "value": "MIN"
+          },
+          "hide": 0,
+          "includeAll": false,
+          "label": "Aggregation",
+          "multi": false,
+          "name": "trend_agg_type",
+          "options": [],
+          "query": "MIN,MAX,AVG",
+          "skipUrlSync": false,
+          "type": "custom",
+          "valuesFormat": "csv"
+        }
+      ]
+    },
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "timepicker": {
+      "refresh_intervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ]
+    },
+    "timezone": "browser",
+    "title": "Aris",
+    "tags": [
+      "Aris",
+      "kpi-parity",
+      "site-scoped"
+    ],
+    "description": "Aris-only energy monitoring dashboard for the Kalleh Amol Dairy Factory."
+  },
+  "status": {
+    "conversion": {
+      "failed": false,
+      "storedVersion": "v2"
+    }
+  }
+}

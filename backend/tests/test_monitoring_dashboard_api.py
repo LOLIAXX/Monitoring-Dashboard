@@ -98,6 +98,7 @@ _OVERVIEW_PATHS = [
     "/monitoring/dashboard/overview/summary",
     "/monitoring/dashboard/overview/power-trend",
     "/monitoring/dashboard/overview/energy-trend",
+    "/monitoring/dashboard/overview/stability",
     "/monitoring/dashboard/overview/energy-shares",
     "/monitoring/dashboard/overview/top-consumers",
     "/monitoring/dashboard/overview/site-power-comparison",
@@ -107,12 +108,15 @@ _OVERVIEW_PATHS = [
 _SITE_PATHS = [
     "/monitoring/dashboard/sites/1/summary",
     "/monitoring/dashboard/sites/1/phase-current",
+    "/monitoring/dashboard/sites/1/phase-voltage",
     "/monitoring/dashboard/sites/1/power-trend",
     "/monitoring/dashboard/sites/1/energy-trend",
     "/monitoring/dashboard/sites/1/imbalance",
 ]
 
-_ALL_DASHBOARD_PATHS = _OVERVIEW_PATHS + _SITE_PATHS
+_BASELINE_PATH = "/monitoring/analysis/baseline?factory_baseline_kw=25000"
+
+_ALL_DASHBOARD_PATHS = _OVERVIEW_PATHS + _SITE_PATHS + [_BASELINE_PATH]
 
 
 # ---------------------------------------------------------------------------
@@ -154,6 +158,7 @@ def test_dashboard_endpoint_returns_200(client, path):
     "/monitoring/dashboard/overview/top-consumers",
     "/monitoring/dashboard/overview/site-power-comparison",
     "/monitoring/dashboard/overview/data-freshness",
+    "/monitoring/dashboard/overview/stability",
     "/monitoring/dashboard/sites/1/summary",
     "/monitoring/dashboard/sites/1/power-trend",
     "/monitoring/dashboard/sites/1/energy-trend",
@@ -181,6 +186,15 @@ def test_trend_endpoints_have_resolution_and_points(client, path):
     assert "data_available" in data
     assert "resolution" in data
     assert "points" in data
+    assert isinstance(data["points"], list)
+
+
+def test_stability_endpoint_has_resolution_and_points(client):
+    r = client.get("/monitoring/dashboard/overview/stability", headers=_auth())
+    assert r.status_code == 200
+    data = r.json()
+    assert isinstance(data["data_available"], bool)
+    assert data["resolution"] == "1h"
     assert isinstance(data["points"], list)
 
 
@@ -226,6 +240,14 @@ def test_phase_current_has_available_and_items(client):
     assert isinstance(data["items"], list)
 
 
+def test_phase_voltage_has_available_and_items(client):
+    r = client.get("/monitoring/dashboard/sites/1/phase-voltage", headers=_auth())
+    assert r.status_code == 200
+    data = r.json()
+    assert isinstance(data["available"], bool)
+    assert isinstance(data["items"], list)
+
+
 def test_imbalance_has_current_voltage_and_data_available(client):
     r = client.get("/monitoring/dashboard/sites/1/imbalance", headers=_auth())
     assert r.status_code == 200
@@ -256,8 +278,48 @@ def test_overview_summary_has_required_kpi_fields(client):
     assert "data_available" in data
     assert "factory_active_power_kw" in data
     assert "total_energy_kwh" in data
+    assert "month_to_date_energy_kwh" in data
     assert "daily_energy_kwh" in data
     assert "peak_demand_kw" in data
+    assert "peak_demand_at" in data
+
+
+def test_baseline_analysis_has_required_fields(client):
+    r = client.get(_BASELINE_PATH, headers=_auth())
+    assert r.status_code == 200
+    data = r.json()
+    assert isinstance(data["data_available"], bool)
+    assert data["scope"] == "factory"
+    assert data["factory_baseline_kw"] == 25000
+    assert data["allocated_baseline_kw"] == 25000
+    assert isinstance(data["points"], list)
+
+
+def test_custom_baseline_scope_requires_sites(client):
+    r = client.get(
+        "/monitoring/analysis/baseline",
+        params={"factory_baseline_kw": 25000, "scope": "custom"},
+        headers=_auth(),
+    )
+    assert r.status_code == 422
+
+
+def test_custom_scope_accepts_manual_baseline_without_factory_baseline(client):
+    r = client.get(
+        "/monitoring/analysis/baseline",
+        params={
+            "scope": "custom",
+            "site_ids": 7,
+            "baseline_mode": "manual",
+            "custom_baseline_kw": 4500,
+        },
+        headers=_auth(),
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["allocation_method"] == "manual"
+    assert data["factory_baseline_kw"] is None
+    assert data["allocated_baseline_kw"] == 4500
 
 
 # ---------------------------------------------------------------------------

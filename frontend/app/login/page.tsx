@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { apiFetch, apiLogin } from '@/lib/api'
-import { removeToken, setToken } from '@/lib/auth'
+import { POST_LOGIN_LOADER_KEY, removeToken, setToken } from '@/lib/auth'
 
 // Dev-only bypass: set NEXT_PUBLIC_DEV_AUTH_BYPASS=true in .env.local
 // Resolved at build time — undefined in production builds unless explicitly set
@@ -26,6 +26,7 @@ export default function LoginPage() {
       // Validate the session before leaving this page. Using a full navigation
       // ensures middleware sees the cookie written by setToken.
       await apiFetch('/auth/me', {}, data.access_token)
+      sessionStorage.setItem(POST_LOGIN_LOADER_KEY, '1')
       window.location.assign('/monitoring')
     } catch (err: unknown) {
       removeToken()

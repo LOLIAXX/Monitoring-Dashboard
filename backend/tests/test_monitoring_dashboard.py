@@ -12,12 +12,15 @@ its safe fallback path.
 """
 import inspect
 import re
+from contextlib import contextmanager
+from datetime import datetime, timezone
 
 import pytest
 
 from app.schemas.monitoring import (
     FactoryOverviewSummary,
     PhaseCurrentResult,
+    PhaseVoltageResult,
     PhaseImbalanceResult,
     SiteDashboardSummary,
 )
@@ -111,8 +114,36 @@ def test_factory_overview_summary_safe_when_unavailable(unavailable):
     assert summary.data_available is False
     assert summary.factory_active_power_kw == 0.0
     assert summary.total_energy_kwh == 0.0
+    assert summary.month_to_date_energy_kwh == 0.0
     assert summary.peak_demand_kw == 0.0
+    assert summary.peak_demand_at is None
     assert summary.as_of is None
+
+
+def test_factory_overview_month_energy_is_independent_of_selected_range(monkeypatch, db):
+    latest = datetime(2026, 7, 15, 6, 30, tzinfo=timezone.utc)
+
+    @contextmanager
+    def available_query_db(_db):
+        yield object()
+
+    monkeypatch.setattr(md, "_monitoring_query_db", available_query_db)
+    monkeypatch.setattr(md, "_has_real_monitoring_schema", lambda _db: True)
+    monkeypatch.setattr(md, "_max_ts", lambda _db: latest)
+    monkeypatch.setattr(md, "get_factory_total_power_latest", lambda _db: (1200.0, "total_kw_63", latest))
+    monkeypatch.setattr(md, "get_factory_today_energy", lambda _db: (500.0, "total_daily_mwh"))
+    monkeypatch.setattr(md, "get_factory_month_to_date_energy", lambda _db: 12_345.0)
+    monkeypatch.setattr(md, "get_factory_peak_demand_with_time", lambda _db, _start, _end: (1500.0, latest))
+
+    summary = md.get_factory_overview_summary(
+        db,
+        from_dt=datetime(2026, 7, 14, tzinfo=timezone.utc),
+        to_dt=latest,
+    )
+
+    assert summary.month_to_date_energy_kwh == 12_345.0
+    assert summary.total_energy_kwh == 12_345.0
+    assert summary.peak_demand_at == latest
 
 
 def test_factory_total_power_latest_safe(unavailable):
@@ -147,7 +178,9 @@ def test_factory_list_functions_return_empty_list(unavailable, func):
 
 def test_factory_scalar_functions_return_zero(unavailable):
     assert md.get_factory_period_energy(unavailable) == 0.0
+    assert md.get_factory_month_to_date_energy(unavailable) == 0.0
     assert md.get_factory_peak_demand(unavailable) == 0.0
+    assert md.get_factory_peak_demand_with_time(unavailable) == (0.0, None)
 
 
 # --- site functions: safe fallback when telemetry unavailable --------------
@@ -167,6 +200,36 @@ def test_site_scalar_functions_return_zero(unavailable):
     assert md.get_site_today_energy(unavailable, site_id=3) == 0.0
     assert md.get_site_period_energy(unavailable, site_id=3) == 0.0
     assert md.get_site_peak_demand(unavailable, site_id=3) == 0.0
+    assert md.get_site_peak_demand_with_time(unavailable, site_id=3) == (0.0, None)
+
+
+def test_site_dashboard_peak_uses_requested_range_and_returns_occurrence(monkeypatch, db):
+    latest = datetime(2026, 7, 15, 6, 30, tzinfo=timezone.utc)
+    start = datetime(2026, 7, 14, 6, 30, tzinfo=timezone.utc)
+
+    @contextmanager
+    def available_query_db(_db):
+        yield object()
+
+    monkeypatch.setattr(md, "_monitoring_query_db", available_query_db)
+    monkeypatch.setattr(md, "_has_real_monitoring_schema", lambda _db: True)
+    monkeypatch.setattr(md, "_max_ts", lambda _db: latest)
+    monkeypatch.setattr(md, "get_site_latest_active_power", lambda _db, _site_id: 120.0)
+    monkeypatch.setattr(md, "get_site_today_energy", lambda _db, _site_id: 450.0)
+    monkeypatch.setattr(md, "get_site_period_energy", lambda _db, _site_id, _start, _end: 900.0)
+
+    observed = {}
+
+    def peak(_db, site_id, from_dt, to_dt):
+        observed.update(site_id=site_id, from_dt=from_dt, to_dt=to_dt)
+        return 188.5, latest
+
+    monkeypatch.setattr(md, "get_site_peak_demand_with_time", peak)
+    summary = md.get_site_dashboard_summary(db, site_id=47, from_dt=start, to_dt=latest)
+
+    assert observed == {"site_id": 47, "from_dt": start, "to_dt": latest}
+    assert summary.peak_demand_kw == 188.5
+    assert summary.peak_demand_at == latest
 
 
 @pytest.mark.parametrize(
@@ -184,6 +247,13 @@ def test_site_list_functions_return_empty_list(unavailable, func):
 def test_site_phase_current_safe(unavailable):
     result = md.get_site_phase_current_latest(unavailable, site_id=3)
     assert isinstance(result, PhaseCurrentResult)
+    assert result.available is False
+    assert result.items == []
+
+
+def test_site_phase_voltage_safe(unavailable):
+    result = md.get_site_phase_voltage_latest(unavailable, site_id=3)
+    assert isinstance(result, PhaseVoltageResult)
     assert result.available is False
     assert result.items == []
 
@@ -226,5 +296,6 @@ def test_real_dashboard_queries_execute_without_sql_errors(db):
         assert isinstance(result, list)
 
     assert isinstance(md.get_site_phase_current_latest(db, site_id=3), PhaseCurrentResult)
+    assert isinstance(md.get_site_phase_voltage_latest(db, site_id=3), PhaseVoltageResult)
     assert isinstance(md.get_site_current_imbalance(db, site_id=3), PhaseImbalanceResult)
     assert isinstance(md.get_site_voltage_imbalance(db, site_id=3), PhaseImbalanceResult)

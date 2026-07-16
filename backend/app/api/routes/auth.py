@@ -8,9 +8,14 @@ from app.db.database import get_db
 from app.models.user import User
 from app.schemas.auth import TokenResponse
 from app.schemas.factory import FactoryRead
+from app.schemas.monitoring_access import MonitoringSiteAccessRead
 from app.schemas.user import UserMeRead, UserRead
 from app.services.auth_service import authenticate_user
 from app.services.factory_service import get_factories_for_user
+from app.services.monitoring_access import (
+    get_allowed_monitoring_site_ids,
+    list_user_monitoring_site_access,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -46,6 +51,10 @@ def get_me(
         FactoryRead.model_validate(f)
         for f in get_factories_for_user(db, current_user)
     ]
+    monitoring_sites = [
+        MonitoringSiteAccessRead.model_validate(entry)
+        for entry in list_user_monitoring_site_access(db, current_user.id)
+    ]
     return UserMeRead(
         id=current_user.id,
         email=current_user.email,
@@ -58,4 +67,6 @@ def get_me(
         roles=roles,
         permissions=permissions,
         factories=factories,
+        monitoring_sites=monitoring_sites,
+        site_scoped=get_allowed_monitoring_site_ids(db, current_user) is not None,
     )

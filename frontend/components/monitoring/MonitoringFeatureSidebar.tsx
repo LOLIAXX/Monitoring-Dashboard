@@ -10,7 +10,7 @@ import {
 } from './monitoringIcons'
 import { C } from './monitoringColors'
 
-interface Props {}
+interface Props { overviewLabel?: string }
 
 const ICON_MAP: Record<string, React.FC<{ size?: number; color?: string }>> = {
   '/monitoring':                 IconFactory,
@@ -24,7 +24,7 @@ const ICON_MAP: Record<string, React.FC<{ size?: number; color?: string }>> = {
   '/monitoring/ai':              IconAI,
 }
 
-export default function MonitoringFeatureSidebar({}: Props) {
+export default function MonitoringFeatureSidebar({ overviewLabel }: Props) {
   const [expanded, setExpanded] = useState(true)
   const pathname = usePathname()
 
@@ -153,7 +153,7 @@ export default function MonitoringFeatureSidebar({}: Props) {
                     {active && <div style={{ position: 'absolute', left: 0, top: 6, bottom: 6, width: 3, background: '#F97316', borderRadius: '0 4px 4px 0' }} />}
 
                     <Icon size={16} color={iconColor} />
-                    <span style={{ flex: 1 }}>{item.label}</span>
+                    <span style={{ flex: 1 }}>{item.href === '/monitoring' && overviewLabel ? overviewLabel : item.label}</span>
 
                     {dimmed && (
                       <span style={{
@@ -174,7 +174,7 @@ export default function MonitoringFeatureSidebar({}: Props) {
                   href={dimmed ? '#' : item.href}
                   onClick={dimmed ? (e: React.MouseEvent) => e.preventDefault() : undefined}
                   aria-current={active ? 'page' : undefined}
-                  title={item.label + (dimmed ? ' (Coming Soon)' : '')}
+                  title={(item.href === '/monitoring' && overviewLabel ? overviewLabel : item.label) + (dimmed ? ' (Coming Soon)' : '')}
                   style={{
                     ...iconItem,
                     background: active ? bgActive : 'transparent',

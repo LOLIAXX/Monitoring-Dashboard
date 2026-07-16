@@ -1,0 +1,142 @@
+.section {
+  width: min(100%, 1480px);
+  margin: 0 auto;
+  padding: 0 0 24px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.header h2,
+.metricHeader h3,
+.diagnosticsPanel h3 { margin: 0; color: var(--text-dark); text-wrap: balance; }
+.header h2 { font-size: 1.075rem; font-weight: 820; letter-spacing: -.02em; }
+.header p,
+.metricHeader p,
+.diagnosticsPanel header p { margin: 4px 0 0; color: var(--text-muted); font-size: .75rem; font-weight: 600; line-height: 1.35; }
+
+.scopeBadge {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #475569;
+  background: #f1f5f9;
+  font-size: .7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.scopeBadge i { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.scopeBadge[data-status='loading'] { color: #0369a1; background: #f0f9ff; }
+.scopeBadge[data-status='live'] { color: #047857; background: #ecfdf5; }
+.scopeBadge[data-status='stale'] { color: #a16207; background: #fffbeb; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr);
+  gap: 12px;
+}
+
+.electricalPanel,
+.diagnosticsPanel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.metricGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metricGroup { min-width: 0; padding: 0 16px 2px 4px; }
+.metricGroup + .metricGroup { padding-right: 4px; padding-left: 20px; border-left: 1px solid #e7ebf0; }
+
+.metricHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.metricHeader h3,
+.diagnosticsPanel h3 { font-size: .8rem; font-weight: 800; }
+.metricHeader > span { color: var(--text-body); font-size: .7rem; font-weight: 700; white-space: nowrap; }
+
+.barChart {
+  display: flex;
+  height: 138px;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(18px, 7%, 34px);
+  padding-top: 12px;
+}
+
+.barColumn {
+  display: grid;
+  grid-template-rows: 20px 88px 18px;
+  justify-items: center;
+  gap: 3px;
+}
+
+.barValue { color: #1e293b; font: 780 .72rem 'JetBrains Mono', monospace; white-space: nowrap; }
+.barValue small { color: var(--text-muted); font-size: .64rem; font-weight: 700; }
+.barWell { display: flex; width: 30px; height: 88px; align-items: flex-end; overflow: hidden; border-radius: 5px 5px 3px 3px; background: #edf1f5; }
+.barWell i { display: block; width: 100%; border-radius: 4px 4px 2px 2px; }
+.barColumn strong { color: var(--text-body); font-size: .7rem; font-weight: 800; }
+
+.barColumn[data-phase='l1'] .barWell i,
+.lineLegend span[data-phase='l1'] i { background: #0891b2; }
+.barColumn[data-phase='l2'] .barWell i,
+.lineLegend span[data-phase='l2'] i { background: #d97706; }
+.barColumn[data-phase='l3'] .barWell i,
+.lineLegend span[data-phase='l3'] i { background: #7c3aed; }
+
+.lineLegend { display: flex; justify-content: center; gap: 16px; padding-top: 8px; border-top: 1px solid #eef1f4; }
+.lineLegend span { display: inline-flex; align-items: center; gap: 5px; color: var(--text-body); font-size: .68rem; font-weight: 750; }
+.lineLegend i { width: 7px; height: 7px; border-radius: 2px; }
+
+.diagnosticsPanel header { padding-bottom: 8px; }
+.diagnosticsPanel dl { margin: 0; }
+.diagnosticsPanel dl > div { display: flex; min-height: 32px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #edf1f5; }
+.diagnosticsPanel dt { color: var(--text-muted); font-size: .72rem; font-weight: 650; }
+.diagnosticsPanel dd { max-width: 165px; margin: 0; overflow: hidden; color: #1e293b; font: 750 .72rem 'JetBrains Mono', monospace; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.diagnosticsPanel dd[data-status] { padding: 3px 7px; border-radius: 999px; }
+.diagnosticsPanel dd[data-status='live'] { color: #047857; background: #ecfdf5; }
+.diagnosticsPanel dd[data-status='stale'] { color: #a16207; background: #fffbeb; }
+.diagnosticsPanel dd[data-status='unavailable'] { color: #475569; background: #f1f5f9; }
+
+.metricEmpty { display: grid; min-height: 138px; place-content: center; text-align: center; }
+.metricEmpty strong { color: #334155; font-size: .75rem; }
+.metricEmpty p { margin: 4px 0 0; color: var(--text-muted); font-size: .72rem; }
+
+.loading { display: grid; min-height: 190px; grid-template-columns: 1.35fr .65fr; gap: 12px; }
+.loading i { border-radius: 12px; background: #e2e8f0; animation: sitePulse 900ms ease-in-out infinite alternate; }
+.loading i:nth-child(2) { animation-delay: 120ms; }
+.error { margin-bottom: 12px; padding: 8px 12px; border: 1px solid #fecdd3; border-radius: 8px; color: #9f1239; background: #fff1f2; font-size: .72rem; font-weight: 650; }
+
+@keyframes sitePulse { from { opacity: .45; } to { opacity: .9; } }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .loading { grid-template-columns: 1fr; }
+  .loading i { min-height: 150px; }
+}
+
+@media (max-width: 620px) {
+  .header { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .electricalPanel, .diagnosticsPanel { padding: 12px; }
+  .metricGroup { padding-left: 0; }
+  .metricGroup + .metricGroup { padding-right: 0; padding-left: 12px; }
+  .barChart { gap: 12px; }
+  .barWell { width: 26px; }
+}
+
+@media (max-width: 420px) {
+  .metricGrid { grid-template-columns: 1fr; }
+  .metricGroup { padding-right: 0; }
+  .metricGroup + .metricGroup { margin-top: 12px; padding-top: 13px; padding-left: 0; border-top: 1px solid #e7ebf0; border-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading i { animation: none; }
+}

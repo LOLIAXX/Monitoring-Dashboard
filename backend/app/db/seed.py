@@ -63,6 +63,7 @@ _NEW_PERMISSIONS: list[dict] = [
     {"name": "monitoring.export",          "description": "Export monitoring data"},
     {"name": "monitoring.settings.read",   "description": "View monitoring settings"},
     {"name": "monitoring.settings.update", "description": "Update monitoring settings"},
+    {"name": "monitoring.scope.site",      "description": "Restrict monitoring access to assigned telemetry sites"},
 ]
 
 ALL_PERMISSIONS: list[dict] = _LEGACY_PERMISSIONS + _NEW_PERMISSIONS
@@ -88,6 +89,7 @@ _NEW_ROLES: list[dict] = [
     {"name": "Automation User",    "description": "Limited automation read access",                  "is_system": False},
     {"name": "Operator",           "description": "Factory overview and alerts read",                "is_system": False},
     {"name": "Demo User",          "description": "Read-only demo access",                           "is_system": False},
+    {"name": "Aris Team",          "description": "Aris-only monitoring, analysis, alerts, and export", "is_system": False},
 ]
 
 ALL_ROLES: list[dict] = _LEGACY_ROLES + _NEW_ROLES
@@ -161,15 +163,21 @@ ALL_ROLE_PERMISSIONS: dict[str, list[str]] = {
         "factories.read",
         "monitoring.overview.read",
     ],
+    "Aris Team": [
+        "factories.read",
+        "monitoring.overview.read", "monitoring.trends.read",
+        "monitoring.reports.read", "monitoring.alerts.read",
+        "monitoring.export", "monitoring.scope.site",
+    ],
 }
 
 ROLE_PERMISSIONS = ALL_ROLE_PERMISSIONS
 
-# ── Amol Dairy Kalleh Factory ─────────────────────────────────────────────────
+# ── Kalleh Amol Dairy Factory ─────────────────────────────────────────────────
 
 AMOL_DAIRY_FACTORY: dict = {
     "code":                   "AMOL_DAIRY_KALLEH",
-    "name":                   "Amol Dairy Kalleh Factory",
+    "name":                   "Kalleh Amol Dairy Factory",
     "legal_name":             "Kalleh Amol Dairy Products Co.",
     "city":                   "Amol",
     "province":               "Mazandaran",
